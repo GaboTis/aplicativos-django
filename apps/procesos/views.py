@@ -4,8 +4,10 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
+from apps.cuentas.roles import usuario_tiene_modulo
+
 from .forms import Form931, FormCAS, FormCAS2, FormObraSocial
-from .models import RegistroProceso, usuario_tiene_modulo
+from .models import RegistroProceso
 from .services import cas, cas2, form931, mssql, obra_social
 
 MODULOS = {
@@ -13,6 +15,7 @@ MODULOS = {
     "cas": {"titulo": "CAS — Informe", "descripcion": "Caja de Acción Social (PEE)", "view": "procesos:cas"},
     "cas2": {"titulo": "CAS — Descuentos", "descripcion": "Descuentos de la Caja de Acción Social (ADP)", "view": "procesos:cas2"},
     "obra_social": {"titulo": "Obra Social", "descripcion": "Archivo CDS + órdenes descontadas (ADS)", "view": "procesos:obra_social"},
+    "usuarios": {"titulo": "Usuarios", "descripcion": "Administrar usuarios y roles", "view": "cuentas:usuarios"},
 }
 
 

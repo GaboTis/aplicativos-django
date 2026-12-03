@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Usuarios · Aplicativos Municipalidad{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h1>Usuarios</h1>
+      <p class="muted">Dos roles: <strong>Administrador</strong> (todos los módulos + usuarios) y <strong>Usuario</strong> (módulos de proceso).</p>
+    </div>
+    <a class="btn-primary" href="{% url 'cuentas:usuario_crear' %}">Nuevo usuario</a>
+  </div>
+
+  <table class="table">
+    <thead>
+      <tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in usuarios %}
+      <tr>
+        <td>{{ item.user.username }}{% if item.user == request.user %} <span class="badge badge-self">vos</span>{% endif %}</td>
+        <td>{{ item.user.get_full_name|default:"—" }}</td>
+        <td>{% if item.es_admin %}<span class="badge badge-admin">Administrador</span>{% else %}<span class="badge badge-user">Usuario</span>{% endif %}</td>
+        <td>{% if item.user.is_active %}<span class="badge badge-ok">Activo</span>{% else %}<span class="badge badge-off">Inactivo</span>{% endif %}</td>
+        <td class="actions">
+          <a class="btn-ghost" href="{% url 'cuentas:usuario_editar' item.user.pk %}">Editar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

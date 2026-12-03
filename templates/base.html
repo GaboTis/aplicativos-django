@@ -21,6 +21,7 @@
       {% if 'cas' in modulos_clave %}<a href="{% url 'procesos:cas' %}" class="nav-link {% if request.resolver_match.url_name == 'cas' %}active{% endif %}">CAS</a>{% endif %}
       {% if 'cas2' in modulos_clave %}<a href="{% url 'procesos:cas2' %}" class="nav-link {% if request.resolver_match.url_name == 'cas2' %}active{% endif %}">Descuentos</a>{% endif %}
       {% if 'obra_social' in modulos_clave %}<a href="{% url 'procesos:obra_social' %}" class="nav-link {% if request.resolver_match.url_name == 'obra_social' %}active{% endif %}">Obra Social</a>{% endif %}
+      {% if 'usuarios' in modulos_clave %}<a href="{% url 'cuentas:usuarios' %}" class="nav-link {% if request.resolver_match.url_name == 'usuarios' %}active{% endif %}">Usuarios</a>{% endif %}
     </nav>
     <div class="userbox">
       <span class="username">{{ user.get_full_name|default:user.username }}</span>

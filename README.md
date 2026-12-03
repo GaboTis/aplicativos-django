@@ -19,9 +19,11 @@ de la Municipalidad de Rawson, con control de usuarios y auditoría.
 ## Control de usuarios
 
 - Login obligatorio para toda la app (excepto `/healthz`).
-- Grupos por módulo: `modulo_931`, `modulo_cas`, `modulo_cas2`, `modulo_obra_social`.
-  El usuario solo ve y usa los módulos de su grupo. Superusuarios: todo.
-- Usuarios y grupos se administran en `/admin/`.
+- **Dos roles, nada más**:
+  - **Administrador**: todos los módulos + el módulo **Usuarios** (crear, editar rol, activar/desactivar, restablecer contraseña).
+  - **Usuario**: los módulos de proceso (931, CAS, CAS2, Obra Social).
+- El módulo **Usuarios** se administra desde la propia app (menú superior → Usuarios),
+  visible solo para administradores. También sigue disponible el `/admin/` de Django.
 - Auditoría: cada archivo generado queda registrado (usuario, módulo, fecha) en la
   tabla `RegistroProceso` y se muestra en el inicio.
 

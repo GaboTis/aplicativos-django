@@ -105,14 +105,9 @@ LOGIN_URL = "cuentas:login"
 LOGIN_REDIRECT_URL = "procesos:inicio"
 LOGOUT_REDIRECT_URL = "cuentas:login"
 
-# ── Módulos: grupos de acceso ────────────────────────────────────────────────
-# Un usuario (o grupo) debe tener el nombre de grupo indicado para usar el módulo.
-MODULO_GROUPS = {
-    "931": "modulo_931",
-    "cas": "modulo_cas",
-    "cas2": "modulo_cas2",
-    "obra_social": "modulo_obra_social",
-}
+# ── Módulos: control de acceso por roles ─────────────────────────────────────
+# Dos roles: Administradores (todo) y Usuarios (módulos de proceso).
+# Nombres de grupos y claves de módulos: ver apps/cuentas/roles.py
 
 # ── SQL Server (módulo CAS) ──────────────────────────────────────────────────
 MSSQL = {

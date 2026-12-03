@@ -66,10 +66,12 @@ el informe CAS queda a la espera de conectividad. Pedirlo al área de sistemas.
 1. Clic **Deploy** (el primer build instala ODBC + pip, tarda unos minutos).
 2. Healthcheck de Coolify: `GET /healthz` → `{"status": "ok"}`.
 3. Abrir la app → login con `ADMIN_USUARIO`/`ADMIN_PASSWORD`.
-4. **Control de usuarios** en `/admin/`:
-   - crear usuarios para el personal;
-   - asignar grupos según módulos: `modulo_931`, `modulo_cas`, `modulo_cas2`, `modulo_obra_social`.
-   - El inicio muestra solo los módulos del grupo de cada usuario; cada generación queda auditada.
+4. **Control de usuarios** desde el menú **Usuarios** (solo administradores):
+   - crear usuarios y asignar **uno de dos roles**: `Usuario` (módulos de proceso)
+     o `Administrador` (todo + gestión de usuarios);
+   - editar rol, activar/desactivar y restablecer contraseña.
+   - El inicio muestra solo los módulos del rol de cada usuario; cada generación
+     queda auditada.
 
 ## 4. Actualizar la app
 
