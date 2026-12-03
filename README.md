@@ -5,6 +5,8 @@ de la Municipalidad de Rawson, con control de usuarios y auditoría.
 
 - **AFIP 931**: formulario 931 desde archivos de sueldo y aguinaldo (con límite opcional).
 - **CAS — Informe**: cruza la nómina de Rosa con SQL Server `liquidacion` (PEE).
+  Requiere que el servidor donde corre la app alcance `10.10.0.6:1433`
+  (ver [docs/DEPLOY_COOLIFY.md](docs/DEPLOY_COOLIFY.md)).
 - **CAS — Descuentos**: cruza archivo CAS con préstamos descontados (ADP).
 - **Obra Social**: cruza archivo CDS con órdenes descontadas (ADS).
 

@@ -13,6 +13,27 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 | SQL Server (módulo CAS) | `10.10.0.6:1433` — el host Coolify debe alcanzarlo |
 | Volúmenes | `appdata` (SQLite: usuarios/auditoría), `applogs` (logs de no-coincidencia) |
 
+## ⚠️ Requisito crítico (módulo CAS)
+
+El módulo **CAS — Informe** consulta la base `liquidacion` en el SQL Server
+**`10.10.0.6:1433`** (credenciales originales `sa`). Verificado en producción:
+
+- `10.10.0.6` **no es alcanzable** desde el host Coolify (`10.12.0.247`) — el login
+  de ODBC expira (`Login timeout expired`).
+- `10.12.0.252` (SIGAP/ZkTime) sí es alcanzable pero **no contiene** la base
+  `liquidacion` ni las tablas `si_personal_datos_generales`/`si_personal_banco`.
+
+**Solución**: agregar una ruta entre el segmento `10.12.0.0/16` (Coolify) y
+`10.10.0.0/16` en el router municipal (MikroTik), p. ej.:
+
+```routeros
+# Ruta estática hacia la red 10.10.0.0/16 vía el gateway interno correspondiente
+/ip route add dst-address=10.10.0.0/16 gateway=<gateway-municipal> comment="Coolify -> liquidacion 10.10.0.6"
+```
+
+Sin esa ruta, los módulos **931, CAS2 y Obra Social funcionan completos**; solo
+el informe CAS queda a la espera de conectividad. Pedirlo al área de sistemas.
+
 ## 1. Crear el recurso en Coolify
 
 1. Coolify → **+ New → Resource → Docker Compose**
