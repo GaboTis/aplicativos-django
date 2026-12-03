@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ modulo.titulo }} · Aplicativos Municipalidad{% endblock %}
+{% block content %}
+<section class="panel form-panel">
+  <h1>{{ modulo.titulo }}</h1>
+  <p class="muted">{{ modulo.descripcion }}</p>
+
+  {% if form.errors %}
+  <div class="toast toast-error">Revisá los campos marcados.</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="stack">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="hint">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn-primary">Procesar y descargar</button>
+  </form>
+</section>
+{% endblock %}

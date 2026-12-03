@@ -1,0 +1,46 @@
+# ============================================================================
+# Aplicativos Municipalidad — Docker Compose para COOLIFY
+# Servicio único: Django + Gunicorn (SQLite para usuarios + volumen persistente)
+#
+# En Coolify: crear recurso "Docker Compose" apuntando al repo
+# (Github GaboTis/aplicativos-django, rama main) y configurar las variables
+# marcadas con ${...} en la pestaña Environment Variables.
+# ============================================================================
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY-requerido}
+      DEBUG: "false"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      # SQL Server (módulo CAS) — el host Coolify debe alcanzarlo
+      DB_HOST: ${DB_HOST:-10.10.0.6}
+      DB_PORT: ${DB_PORT:-1433}
+      DB_NAME: ${DB_NAME:-liquidacion}
+      DB_USER: ${DB_USER:-sa}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_ENCRYPT: ${DB_ENCRYPT:-no}
+      DB_DRIVER: ${DB_DRIVER:-ODBC Driver 18 for SQL Server}
+      # Admin inicial (solo si la base está vacía)
+      ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TZ: America/Argentina/San_Juan
+    volumes:
+      - appdata:/app/data
+      - applogs:/app/log
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  appdata:
+  applogs:

@@ -1,0 +1,299 @@
+[{
+    "name": "CUIL",
+    "offset": 0,
+    "length": 11
+}, {
+    "name": "Apellido y Nombre",
+    "offset": 11,
+    "length": 30
+}, {
+    "name": "Cónyuge",
+    "offset": 41,
+    "length": 1,
+    "defaultValue": "F"
+}, {
+    "name": "Cantidad de hijos",
+    "offset": 42,
+    "length": 2,
+    "defaultValue": "00"
+}, {
+    "name": "Código de situación",
+    "offset": 44,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Código de condición",
+    "offset": 46,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Código de actividad",
+    "offset": 48,
+    "length": 3,
+    "defaultValue": "015"
+}, {
+    "name": "Código de zona",
+    "offset": 51,
+    "length": 2,
+    "defaultValue": "63"
+}, {
+    "name": "Porcentaje de aporte adicional SS",
+    "offset": 53,
+    "length": 5,
+    "defaultValue": "0.00"
+}, {
+    "name": "Código de modalidad de contratación",
+    "offset": 58,
+    "length": 3,
+    "defaultValue": "099"
+}, {
+    "name": "Código de obra social",
+    "offset": 61,
+    "length": 6,
+    "defaultValue": "000000"
+}, {
+    "name": "Cantidad de adherentes",
+    "offset": 67,
+    "length": 2,
+    "defaultValue": "00"
+}, {
+    "name": "Remuneración total",
+    "offset": 69,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración imponible 1",
+    "offset": 81,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Asignaciones familiares pagadas",
+    "offset": 93,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Importe aporte voluntario",
+    "offset": 102,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Importe adicional OS",
+    "offset": 111,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Importe excedente aportes SS",
+    "offset": 120,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Importe excedente aportes OS",
+    "offset": 129,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Provincia localidad ",
+    "offset": 138,
+    "length": 50,
+    "defaultValue": "San Juan - Gran San Juan"
+}, {
+    "name": "Remuneración imponible 2",
+    "offset": 188,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración imponible 3",
+    "offset": 200,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración imponible 4",
+    "offset": 212,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Código de siniestrado",
+    "offset": 224,
+    "length": 2,
+    "defaultValue": "00"
+}, {
+    "name": "Marca de corresponde reducción",
+    "offset": 226,
+    "length": 1,
+    "defaultValue": "F"
+}, {
+    "name": "Capital de recomposición de LRT",
+    "offset": 227,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Tipo de empresa",
+    "offset": 236,
+    "length": 1,
+    "defaultValue": "0"
+}, {
+    "name": "Aporte adicional de obra social",
+    "offset": 237,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Régimen",
+    "offset": 246,
+    "length": 1,
+    "defaultValue": "1"
+}, {
+    "name": "Situación de revista 1",
+    "offset": 247,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Día de inicio situación de revista 1",
+    "offset": 249,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Situación de revista 2",
+    "offset": 251,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Día de inicio situación de revista 2",
+    "offset": 253,
+    "length": 2,
+    "defaultValue": "00"
+}, {
+    "name": "Situación de revista 3",
+    "offset": 255,
+    "length": 2,
+    "defaultValue": "01"
+}, {
+    "name": "Día de inicio situación de revista 3",
+    "offset": 257,
+    "length": 2,
+    "defaultValue": "00"
+}, {
+    "name": "Sueldo + adicionales",
+    "offset": 259,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "SAC",
+    "offset": 271,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Horas extras",
+    "offset": 283,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Zona desfavorable",
+    "offset": 295,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Vacaciones",
+    "offset": 307,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Cantidad de días trabajados",
+    "offset": 319,
+    "length": 9,
+    "defaultValue": "000000030"
+}, {
+    "name": "Remuneración imponible 5",
+    "offset": 328,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Trabajador convencionado (0-No 1-Si)",
+    "offset": 340,
+    "length": 1,
+    "defaultValue": "F"
+}, {
+    "name": "Remuneración imponible 6",
+    "offset": 341,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Tipo de operación",
+    "offset": 353,
+    "length": 1,
+    "defaultValue": "0"
+}, {
+    "name": "Adicionales",
+    "offset": 354,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Premios",
+    "offset": 366,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Rem. Dto. 788/05 / Remuneración 8",
+    "offset": 378,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración imponible 7",
+    "offset": 390,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Cantidad de horas extras",
+    "offset": 402,
+    "length": 3,
+    "defaultValue": "000"
+}, {
+    "name": "Conceptos No remunerativos ",
+    "offset": 405,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Maternidad",
+    "offset": 417,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Rectificación de Remuneración",
+    "offset": 429,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración imponible 9",
+    "offset": 438,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Contribución Tarea Diferencial %",
+    "offset": 450,
+    "length": 9,
+    "defaultValue": "0.00"
+}, {
+    "name": "Horas Trabajadas",
+    "offset": 459,
+    "length": 3,
+    "defaultValue": "000"
+}, {
+    "name": "Seguro Colectivo de Vida Obligatorio",
+    "offset": 462,
+    "length": 1,
+    "defaultValue": "F"
+}, {
+    "name": "Importe detracción Ley 27430",
+    "offset": 463,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Incremento salarial",
+    "offset": 475,
+    "length": 12,
+    "defaultValue": "0.00"
+}, {
+    "name": "Remuneración Imponible 11",
+    "offset": 487,
+    "length": 12,
+    "defaultValue": "0.00"
+}]

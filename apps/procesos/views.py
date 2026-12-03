@@ -1,0 +1,137 @@
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+
+from .forms import Form931, FormCAS, FormCAS2, FormObraSocial
+from .models import RegistroProceso, usuario_tiene_modulo
+from .services import cas, cas2, form931, mssql, obra_social
+
+MODULOS = {
+    "931": {"titulo": "AFIP 931", "descripcion": "Formulario 931 (sueldos + aguinaldo)", "view": "procesos:afip"},
+    "cas": {"titulo": "CAS — Informe", "descripcion": "Caja de Acción Social (PEE)", "view": "procesos:cas"},
+    "cas2": {"titulo": "CAS — Descuentos", "descripcion": "Descuentos de la Caja de Acción Social (ADP)", "view": "procesos:cas2"},
+    "obra_social": {"titulo": "Obra Social", "descripcion": "Archivo CDS + órdenes descontadas (ADS)", "view": "procesos:obra_social"},
+}
+
+
+def modulo_requerido(modulo):
+    """Decorador: solo usuarios con acceso al módulo (grupo o superuser)."""
+
+    def deco(view_func):
+        def wrapper(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect(settings.LOGIN_URL)
+            if not usuario_tiene_modulo(request.user, modulo):
+                messages.error(request, "No tenés acceso a este módulo.")
+                return redirect("procesos:inicio")
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return deco
+
+
+def _descargar(content: bytes, filename: str) -> HttpResponse:
+    response = HttpResponse(content, content_type="text/plain; charset=ascii")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+def _registrar(request, modulo, filename, content):
+    RegistroProceso.objects.create(
+        usuario=request.user,
+        modulo=modulo,
+        archivo=filename,
+        lineas=len(content.split(b"\r\n")) - 1,
+    )
+
+
+@login_required
+def inicio(request):
+    modulos = [
+        {"clave": m, **MODULOS[m]}
+        for m in MODULOS
+        if usuario_tiene_modulo(request.user, m)
+    ]
+    registros = RegistroProceso.objects.filter(usuario=request.user)[:10]
+    return render(request, "procesos/inicio.html", {"modulos": modulos, "registros": registros})
+
+
+@modulo_requerido("931")
+def afip(request):
+    if request.method == "POST":
+        form = Form931(request.POST, request.FILES)
+        if form.is_valid():
+            sueldo = request.FILES["sueldo"].read().decode("utf-8", errors="replace")
+            aguinaldo_file = request.FILES.get("aguinaldo")
+            aguinaldo = aguinaldo_file.read().decode("utf-8", errors="replace") if aguinaldo_file else None
+            tope = form.cleaned_data.get("tope")
+            content = form931.process(sueldo, aguinaldo, str(tope) if tope is not None else None)
+            _registrar(request, "931", form931.output_filename(), content)
+            messages.success(request, "Archivo 931 generado.")
+            return _descargar(content, form931.output_filename())
+    else:
+        form = Form931()
+    return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["931"]})
+
+
+@modulo_requerido("cas")
+def cas_view(request):
+    if request.method == "POST":
+        form = FormCAS(request.POST, request.FILES)
+        if form.is_valid():
+            nomina = request.FILES["nomina"].read().decode("utf-8", errors="replace")
+            try:
+                records = mssql.fetch_records(cas.QUERY)
+            except Exception as exc:  # SQL Server inaccesible
+                messages.error(request, f"No se pudo consultar la base de datos: {exc}")
+                return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas"]})
+            if not records:
+                messages.error(request, "No se pudo consultar la base de datos (sin registros).")
+                return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas"]})
+            content, filename, no_match = cas.generate(nomina, records)
+            if no_match:
+                log_file = settings.LOG_DIR / f"no_match_on_{filename}"
+                with log_file.open("a", encoding="utf-8") as fh:
+                    fh.write("".join(no_match))
+                messages.warning(request, f"{len(no_match)} líneas sin coincidencia (ver log).")
+            _registrar(request, "cas", filename, content)
+            messages.success(request, "Archivo CAS generado.")
+            return _descargar(content, filename)
+    else:
+        form = FormCAS()
+    return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas"]})
+
+
+@modulo_requerido("cas2")
+def cas2_view(request):
+    if request.method == "POST":
+        form = FormCAS2(request.POST, request.FILES)
+        if form.is_valid():
+            xdesc = request.FILES["cas"].read().decode("utf-8", errors="replace")
+            desc = request.FILES["prestamo"].read().decode("utf-8", errors="replace")
+            content = cas2.process(xdesc, desc)
+            _registrar(request, "cas2", cas2.output_filename(), content)
+            messages.success(request, "Archivo de descuentos generado.")
+            return _descargar(content, cas2.output_filename())
+    else:
+        form = FormCAS2()
+    return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas2"]})
+
+
+@modulo_requerido("obra_social")
+def obra_social_view(request):
+    if request.method == "POST":
+        form = FormObraSocial(request.POST, request.FILES)
+        if form.is_valid():
+            xdesc = request.FILES["cds"].read().decode("utf-8", errors="replace")
+            desc = request.FILES["ordenes"].read().decode("utf-8", errors="replace")
+            content = obra_social.process(xdesc, desc)
+            _registrar(request, "obra_social", obra_social.output_filename(), content)
+            messages.success(request, "Archivo de obra social generado.")
+            return _descargar(content, obra_social.output_filename())
+    else:
+        form = FormObraSocial()
+    return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["obra_social"]})

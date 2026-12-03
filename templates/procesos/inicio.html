@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Inicio · Aplicativos Municipalidad{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Aplicativos Municipalidad de Rawson</h1>
+  <p>Generación de archivos de intercambio para liquidación de haberes.</p>
+</section>
+
+<section class="cards">
+  {% for m in modulos %}
+  <a class="card" href="{% url m.view %}">
+    <span class="card-icon">{{ m.titulo|slice:":1" }}</span>
+    <h2>{{ m.titulo }}</h2>
+    <p>{{ m.descripcion }}</p>
+  </a>
+  {% empty %}
+  <div class="empty">No tenés módulos asignados. Contactá al administrador.</div>
+  {% endfor %}
+</section>
+
+{% if registros %}
+<section class="panel">
+  <h2>Actividad reciente</h2>
+  <table class="table">
+    <thead><tr><th>Módulo</th><th>Archivo</th><th>Líneas</th><th>Fecha</th></tr></thead>
+    <tbody>
+      {% for r in registros %}
+      <tr>
+        <td>{{ r.modulo }}</td>
+        <td>{{ r.archivo }}</td>
+        <td>{{ r.lineas }}</td>
+        <td>{{ r.creado|date:"d/m/Y H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

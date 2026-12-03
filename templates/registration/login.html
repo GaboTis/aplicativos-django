@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Ingresar · Aplicativos Municipalidad{% endblock %}
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <span class="brand-mark">MR</span>
+      <h1>Aplicativos Municipalidad</h1>
+      <p>Accedé con tu usuario municipal</p>
+    </div>
+    {% if form.errors %}
+    <div class="toast toast-error">Usuario o contraseña incorrectos.</div>
+    {% endif %}
+    <form method="post" class="login-form">
+      {% csrf_token %}
+      <label for="id_username">Usuario</label>
+      <input type="text" name="username" id="id_username" autofocus required autocomplete="username">
+      <label for="id_password">Contraseña</label>
+      <input type="password" name="password" id="id_password" required autocomplete="current-password">
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn-primary">Ingresar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/*.sqlite3
+staticfiles/
+tmp/
+log/
+crosscheck/out/
+.dsh/
+.playwright-cli/
+

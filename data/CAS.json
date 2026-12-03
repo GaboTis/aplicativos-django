@@ -1,0 +1,80 @@
+[{
+    "name": "Apellido",
+    "offset": 0,
+    "length": 30,
+    "fill": " ",
+    "padding": "End"
+}, {
+    "name": "Nombre",
+    "offset": 30,
+    "length": 30,
+    "fill": " ",
+    "padding": "End"
+}, {
+    "name": "Tipo Documento",
+    "offset": 60,
+    "length": 3,
+    "defaultValue": "DNI",
+    "fill": " ",
+    "padding": "End"
+}, {
+    "name": "CBU",
+    "offset": 63,
+    "length": 22,
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "CUIL",
+    "offset": 85,
+    "length": 11,
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Legajo",
+    "offset": 96,
+    "length": 15,
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Sexo",
+    "offset": 111,
+    "length": 1,
+    "defaultValue": " "
+}, {
+    "name": "Edad",
+    "offset": 112,
+    "length": 3,
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Fecha de nacimiento",
+    "offset": 115,
+    "length": 8,
+    "defaultValue": "19000101"
+}, {
+    "name": "Teléfono",
+    "offset": 223,
+    "length": 15,
+    "defaultValue": "000000000000000",
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Antigüedad",
+    "offset": 238,
+    "length": 2,
+    "defaultValue": "01",
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Sueldo Neto",
+    "offset": 240,
+    "length": 10,
+    "fill": "0",
+    "padding": "Start"
+}, {
+    "name": "Asignación Familiar",
+    "offset": 250,
+    "length": 10,
+    "fill": "0",
+    "padding": "Start"
+}]

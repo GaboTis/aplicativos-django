@@ -1,0 +1,51 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Aplicativos Municipalidad{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <header class="topbar">
+    <a class="brand" href="{% url 'procesos:inicio' %}">
+      <span class="brand-mark">MR</span>
+      <span class="brand-name">Aplicativos</span>
+    </a>
+    <nav class="nav">
+      <a href="{% url 'procesos:inicio' %}" class="nav-link {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">Inicio</a>
+      {% if '931' in modulos_clave %}<a href="{% url 'procesos:afip' %}" class="nav-link {% if request.resolver_match.url_name == 'afip' %}active{% endif %}">931</a>{% endif %}
+      {% if 'cas' in modulos_clave %}<a href="{% url 'procesos:cas' %}" class="nav-link {% if request.resolver_match.url_name == 'cas' %}active{% endif %}">CAS</a>{% endif %}
+      {% if 'cas2' in modulos_clave %}<a href="{% url 'procesos:cas2' %}" class="nav-link {% if request.resolver_match.url_name == 'cas2' %}active{% endif %}">Descuentos</a>{% endif %}
+      {% if 'obra_social' in modulos_clave %}<a href="{% url 'procesos:obra_social' %}" class="nav-link {% if request.resolver_match.url_name == 'obra_social' %}active{% endif %}">Obra Social</a>{% endif %}
+    </nav>
+    <div class="userbox">
+      <span class="username">{{ user.get_full_name|default:user.username }}</span>
+      <form method="post" action="{% url 'cuentas:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-ghost">Salir</button>
+      </form>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="container">
+    {% if messages %}
+    <div class="toasts">
+      {% for message in messages %}
+      <div class="toast toast-{{ message.tags|default:'info' }}" data-autodismiss>{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    Municipalidad de Rawson &copy; <span id="year"></span>
+  </footer>
+  <script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>
