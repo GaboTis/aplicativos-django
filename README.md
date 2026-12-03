@@ -50,6 +50,12 @@ permisos por grupo y endpoints.
 
 Ver [docs/DEPLOY_COOLIFY.md](docs/DEPLOY_COOLIFY.md).
 
+## Producción
+
+- **URL**: https://aplicativo.municipioderawson.gob.ar
+- Deploy: Coolify (recurso Docker Compose `aplicativos`, proyecto "Aplicativos Municipalidad").
+- Guía completa: [docs/DEPLOY_COOLIFY.md](docs/DEPLOY_COOLIFY.md).
+
 ## Variables de entorno
 
 | Variable | Descripción | Default |

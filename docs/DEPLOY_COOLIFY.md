@@ -10,6 +10,7 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 | Coolify | `http://10.12.0.247:8000` |
 | Compose para Coolify | `/docker-compose.coolify.yml` |
 | Puerto de la app | `8000` interno → host `8010` (el 8000 lo usa la UI de Coolify) |
+| Dominio | `https://aplicativo.municipioderawson.gob.ar` (proxy Traefik → servicio `web`:8000) |
 | SQL Server (módulo CAS) | `10.10.0.6:1433` — el host Coolify debe alcanzarlo |
 | Volúmenes | `appdata` (SQLite: usuarios/auditoría), `applogs` (logs de no-coincidencia) |
 
