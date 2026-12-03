@@ -9,7 +9,7 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 | Repositorio | `https://github.com/GaboTis/aplicativos-django.git` |
 | Coolify | `http://10.12.0.247:8000` |
 | Compose para Coolify | `/docker-compose.coolify.yml` |
-| Puerto de la app | `8000` interno (publicar con proxy de Coolify o puerto del host) |
+| Puerto de la app | `8000` interno → host `8010` (el 8000 lo usa la UI de Coolify) |
 | SQL Server (módulo CAS) | `10.10.0.6:1433` — el host Coolify debe alcanzarlo |
 | Volúmenes | `appdata` (SQLite: usuarios/auditoría), `applogs` (logs de no-coincidencia) |
 
@@ -20,8 +20,9 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 3. **Branch**: `main`
 4. **Compose File Location**: `/docker-compose.coolify.yml`
 5. **Build Pack**: `docker-compose`
-6. Puerto: la app escucha en **8000**. Publicar `APP_PORT=8000` en el host
-   o apuntar un dominio con el proxy de Coolify al puerto 8000.
+6. Puerto: la app escucha en **8000** (interno). Se publica en el host como
+   `APP_PORT=8010` (el 8000 del host lo ocupa la UI de Coolify), o se apunta
+   un dominio con el proxy de Coolify al puerto 8000.
 
 ## 2. Variables de entorno (pestaña Environment Variables)
 

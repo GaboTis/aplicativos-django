@@ -58,4 +58,4 @@ Ver [docs/DEPLOY_COOLIFY.md](docs/DEPLOY_COOLIFY.md).
 | `DB_HOST/PORT/NAME/USER/PASSWORD` | SQL Server del módulo CAS | `10.10.0.6:1433/liquidacion` |
 | `DB_ENCRYPT` | `no` para SQL Server antiguo (TLS 1.0) | `no` |
 | `ADMIN_USUARIO` / `ADMIN_PASSWORD` | Admin inicial (solo si la base está vacía) | - |
-| `APP_PORT` | Puerto publicado (compose) | `8000` |
+| `APP_PORT` | Puerto publicado en el host (compose) | `8010` |
