@@ -119,6 +119,8 @@ MSSQL = {
     "password": os.getenv("DB_PASSWORD", ""),
     # Encrypt=no: SQL Server antiguo (TLS 1.0) — ODBC 18 exige TLS 1.2 con Encrypt=yes
     "encrypt": os.getenv("DB_ENCRYPT", "no"),
+    # Timeout corto de login: si la red no llega, el pedido web falla en segundos
+    "timeout": os.getenv("DB_TIMEOUT", "6"),
 }
 
 # Archivos temporales de trabajo
