@@ -113,9 +113,9 @@ LOGOUT_REDIRECT_URL = "cuentas:login"
 # ── SQL Server (módulo CAS) ──────────────────────────────────────────────────
 MSSQL = {
     "driver": os.getenv("DB_DRIVER", "ODBC Driver 18 for SQL Server"),
-    "server": os.getenv("DB_HOST", "10.10.0.6"),
+    "server": os.getenv("DB_HOST", "10.12.0.252"),
     "port": os.getenv("DB_PORT", "1433"),
-    "database": os.getenv("DB_NAME", "liquidacion"),
+    "database": os.getenv("DB_NAME", "APLICATIVO"),
     "user": os.getenv("DB_USER", "aplicativos_ro"),
     "password": os.getenv("DB_PASSWORD", ""),
     # SQL Server 2022: TLS 1.2 disponible → Encrypt=yes (con TrustServerCertificate=yes).

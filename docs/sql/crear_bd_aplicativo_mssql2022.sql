@@ -2,7 +2,7 @@
    Aplicativos Municipalidad — base de datos de liquidación (SQL Server 2022)
    ----------------------------------------------------------------------------
    Crea:
-     1) La base [liquidacion] (si no existe).
+     1) La base [APLICATIVO] (si no existe).
      2) Las tablas que consulta el módulo "CAS — Informe":
           dbo.si_personal_datos_generales
           dbo.si_personal_banco
@@ -11,7 +11,7 @@
      5) Consultas de verificación con los mismos campos que usa la app.
 
    Cómo ejecutarlo (con un login administrador del servidor):
-     sqlcmd -S <IP_O_NOMBRE> -U <admin> -P <clave> -C -i crear_bd_liquidacion_mssql2022.sql
+     sqlcmd -S <IP_O_NOMBRE> -U <admin> -P <clave> -C -i crear_bd_aplicativo_mssql2022.sql
      (-C = confía en el certificado del servidor; normal en red interna)
      También se puede abrir y ejecutar desde SSMS.
 
@@ -38,16 +38,16 @@ SET NOCOUNT ON;
 GO
 
 /* ── 1. Base de datos ─────────────────────────────────────────────────── */
-IF DB_ID(N'liquidacion') IS NULL
+IF DB_ID(N'APLICATIVO') IS NULL
 BEGIN
-    PRINT N'Creando base [liquidacion]...';
-    EXEC (N'CREATE DATABASE [liquidacion];');
+    PRINT N'Creando base [APLICATIVO]...';
+    EXEC (N'CREATE DATABASE [APLICATIVO];');
 END
 ELSE
-    PRINT N'La base [liquidacion] ya existe: no se crea de nuevo.';
+    PRINT N'La base [APLICATIVO] ya existe: no se crea de nuevo.';
 GO
 
-USE [liquidacion];
+USE [APLICATIVO];
 GO
 
 SET ANSI_NULLS ON;
@@ -62,6 +62,8 @@ BEGIN
     (
         n_documento     INT           NOT NULL,   -- DNI, sin puntos
         nombre_apellido NVARCHAR(120) NOT NULL,   -- "APELLIDO NOMBRE..." como en el padrón
+        apellido        NVARCHAR(60)  NULL,       -- apellido tal cual el padrón (opcional)
+        nombre          NVARCHAR(60)  NULL,       -- nombres tal cual el padrón (opcional)
         legajo          INT           NOT NULL,
         sexo            CHAR(1)       NULL,       -- 'M' / 'F'
         f_nacimiento    DATE          NOT NULL,   -- si no se conoce: '1900-01-01'
@@ -76,6 +78,15 @@ BEGIN
         CONSTRAINT CK_datos_fechas CHECK (f_baja IS NULL OR f_baja >= f_ingreso)
     );
 END
+GO
+
+/* Columnas opcionales para nombres ya separados (compatibilidad con bases creadas
+   con la versión anterior del script). Si están NULL, la app reparte
+   nombre_apellido por la mitad como la aplicación original. */
+IF COL_LENGTH(N'dbo.si_personal_datos_generales', N'apellido') IS NULL
+    ALTER TABLE dbo.si_personal_datos_generales ADD apellido NVARCHAR(60) NULL;
+IF COL_LENGTH(N'dbo.si_personal_datos_generales', N'nombre') IS NULL
+    ALTER TABLE dbo.si_personal_datos_generales ADD nombre NVARCHAR(60) NULL;
 GO
 
 /* ── 3. Tabla: datos bancarios ────────────────────────────────────────── */
@@ -137,7 +148,7 @@ BEGIN
     PRINT N'Creando login [aplicativos_ro]...';
     CREATE LOGIN [aplicativos_ro]
         WITH PASSWORD = N'Cambiar-Esta-Clave-2026!',
-             DEFAULT_DATABASE = [liquidacion],
+             DEFAULT_DATABASE = [APLICATIVO],
              CHECK_EXPIRATION = OFF,
              CHECK_POLICY = ON;
 END
@@ -145,7 +156,7 @@ ELSE
     PRINT N'El login [aplicativos_ro] ya existe: no se toca su clave.';
 GO
 
-USE [liquidacion];
+USE [APLICATIVO];
 GO
 
 IF DATABASE_PRINCIPAL_ID(N'aplicativos_ro') IS NULL
@@ -180,7 +191,7 @@ VALUES
 GO
 
 /* ── 7. Verificación ──────────────────────────────────────────────────── */
-PRINT N'Objetos en [liquidacion]:';
+PRINT N'Objetos en [APLICATIVO]:';
 SELECT t.name AS tabla,
        (SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = t.object_id) AS columnas
 FROM sys.tables AS t
@@ -197,6 +208,8 @@ GO
 -- Consulta equivalente a la del módulo CAS (primeras 20 filas)
 SELECT TOP (20)
        d.nombre_apellido                      AS [NOMBRE y APELLIDO]
+      ,d.apellido                             AS [Apellido]
+      ,d.nombre                               AS [Nombre]
       ,b.cbu                                  AS [CBU]
       ,b.cuil                                 AS [CUIL]
       ,d.legajo                               AS [Legajo]
@@ -212,6 +225,6 @@ WHERE d.f_baja IS NULL
 ORDER BY d.nombre_apellido ASC;
 GO
 
-PRINT N'Listo. Para la app: DB_HOST=<IP>, DB_PORT=1433, DB_NAME=liquidacion, '
+PRINT N'Listo. Para la app: DB_HOST=<IP>, DB_PORT=1433, DB_NAME=APLICATIVO, '
     + N'DB_USER=aplicativos_ro, DB_PASSWORD=<clave>, DB_ENCRYPT=yes.';
 GO

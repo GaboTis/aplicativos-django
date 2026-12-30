@@ -130,7 +130,7 @@ def leer_padron(xlsx_bytes: bytes) -> tuple[list[dict], dict]:
             sin_cuil += 1
         if not cbu:
             sin_cbu += 1
-        registros.append({
+        registro = {
             "NOMBRE y APELLIDO": f"{apellido} {nombre}".strip() or apellido,
             "CBU": cbu,
             "CUIL": cuil,
@@ -138,8 +138,17 @@ def leer_padron(xlsx_bytes: bytes) -> tuple[list[dict], dict]:
             "Sexo": sexo,
             "Fecha de nacimiento": nac,
             "Teléfono": tel,
-            "FECHA DE INGRESO": f"{max(1950, now_year - max(0, int(antig or 0)))}-01-01",
-        })
+            # Fecha de ingreso aproximada: el padrón trae antigüedad en años.
+            # Se usa mitad de año para que el cálculo de años (UTC → hora local)
+            # no reste un año en fechas 1° de enero.
+            "FECHA DE INGRESO": f"{max(1950, now_year - max(0, int(antig or 0)))}-07-01",
+        }
+        if apellido and nombre:
+            # El Excel trae apellido y nombre separados; se usan tal cual (así el
+            # PEE no depende de partir "APELLIDO NOMBRE" por la mitad).
+            registro["Apellido"] = apellido
+            registro["Nombre"] = nombre
+        registros.append(registro)
     wb.close()
     stats = {"registros": len(registros), "sin_legajo": sin_legajo,
              "sin_cuil": sin_cuil, "sin_cbu": sin_cbu}

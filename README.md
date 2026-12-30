@@ -4,9 +4,9 @@ Herramienta web para generar los archivos de intercambio de liquidación de habe
 de la Municipalidad de Rawson, con control de usuarios y auditoría.
 
 - **AFIP 931**: formulario 931 desde archivos de sueldo y aguinaldo (con límite opcional).
-- **CAS — Informe**: cruza la nómina de Rosa con SQL Server `liquidacion` (PEE).
-  Usa el SQL Server 2022 nuevo; la base se crea con
-  [`docs/sql/crear_bd_liquidacion_mssql2022.sql`](docs/sql/crear_bd_liquidacion_mssql2022.sql)
+- **CAS — Informe**: cruza la nómina de Rosa con SQL Server `APLICATIVO` (PEE).
+  Usa el SQL Server 2022 (`10.12.0.252:1433`); la base se crea con
+  [`docs/sql/crear_bd_aplicativo_mssql2022.sql`](docs/sql/crear_bd_aplicativo_mssql2022.sql)
   (ver [docs/SQL_SERVIDOR_2022.md](docs/SQL_SERVIDOR_2022.md)).
 - **CAS — Limpiar crudo**: limpia el reporte impreso de la CAS, lo cruza con el
   padrón (Excel) y la liquidación mensual, y genera el PEE de 160 columnas con
@@ -49,7 +49,7 @@ python manage.py runserver
 python manage.py test
 ```
 
-57 tests: lógica de archivos byte a byte contra la app original (Node), PEE de
+64 tests: lógica de archivos byte a byte contra la app original (Node), PEE de
 160 columnas (validado contra el PEE oficial), autenticación, permisos por grupo,
 endpoints y carga de Excel (padrón / liquidación).
 
@@ -70,7 +70,7 @@ Ver [docs/DEPLOY_COOLIFY.md](docs/DEPLOY_COOLIFY.md).
 | `SECRET_KEY` | Clave Django (obligatoria en producción) | - |
 | `DEBUG` | Modo debug | `false` en prod |
 | `ALLOWED_HOSTS` | Hosts permitidos (separados por coma) | `*` |
-| `DB_HOST/PORT/NAME/USER/PASSWORD` | SQL Server 2022 del módulo CAS (ver [docs/SQL_SERVIDOR_2022.md](docs/SQL_SERVIDOR_2022.md)) | `10.10.0.6:1433/liquidacion`, usuario `aplicativos_ro` |
+| `DB_HOST/PORT/NAME/USER/PASSWORD` | SQL Server 2022 del módulo CAS (ver [docs/SQL_SERVIDOR_2022.md](docs/SQL_SERVIDOR_2022.md)) | `10.12.0.252:1433/APLICATIVO`, usuario `aplicativos_ro` |
 | `DB_ENCRYPT` | `yes` para SQL Server 2022 (TLS 1.2); `no` solo para el servidor viejo | `yes` |
 | `DB_TIMEOUT` | Timeout corto de login a SQL Server (segundos) | `6` |
 | `ADMIN_USUARIO` / `ADMIN_PASSWORD` | Admin inicial (solo si la base está vacía) | - |

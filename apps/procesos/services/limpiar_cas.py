@@ -93,7 +93,10 @@ def crudo_visible(raw: bytes) -> str:
 
 def exportar(content: bytes, formato: str, titulo: str = "") -> bytes:
     """Exporta la nómina limpia en txt, docx o pdf."""
-    texto = content.decode("utf-8")
+    try:
+        texto = content.decode("utf-8")
+    except UnicodeDecodeError:
+        texto = content.decode("latin-1")
     if formato == "txt":
         return content
     if formato == "docx":
@@ -204,9 +207,10 @@ def generar_pee_sin_padron(nomina_texto: str, liquidacion: dict | None = None) -
     salida = []
     for clave, nombre, asig, neto in _personas(nomina_texto, liquidacion):
         record = {"NOMBRE y APELLIDO": nombre, "CBU": "", "CUIL": "",
-                  "Sexo": " ", "Teléfono": "", "FECHA DE INGRESO": "1900-01-01"}
+                  "Sexo": " ", "Teléfono": "", "FECHA DE INGRESO": "1900-01-01",
+                  "Fecha de nacimiento": "00000000", "Edad": "000", "Antigüedad": "00"}
         split_name(record)  # reparte el nombre en Apellido/Nombre con padding 30
-        merged = {**record, "Legajo": clave.zfill(15),
+        merged = {**record, "Legajo": clave,
                   "Sueldo Neto": neto, "Asignación Familiar": asig}
         out = []
         for campo in template:
@@ -219,4 +223,4 @@ def generar_pee_sin_padron(nomina_texto: str, liquidacion: dict | None = None) -
                     else val.ljust(campo["length"], campo["fill"])
             out.append(val)
         salida.append("".join(out) + "\r\n")
-    return "".join(salida).encode("ascii", errors="replace")
+    return "".join(salida).encode("latin-1", errors="replace")

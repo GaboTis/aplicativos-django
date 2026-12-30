@@ -33,8 +33,8 @@
     "name": "Legajo",
     "offset": 96,
     "length": 15,
-    "fill": "0",
-    "padding": "Start"
+    "fill": " ",
+    "padding": "End"
 }, {
     "name": "Sexo",
     "offset": 111,

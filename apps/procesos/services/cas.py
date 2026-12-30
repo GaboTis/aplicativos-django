@@ -1,48 +1,73 @@
 """Módulo CAS (Caja de Acción Social - Informe) — portado de modules/CAS.js.
 
-Cruza la nómina de Rosa con la base SQL Server `liquidacion` y genera el
-archivo PEE de ancho fijo. El formato es byte a byte idéntico al original,
-incluida la semántica JS (replace de primer punto, == laxo, Date UTC).
+Cruza la nómina de Rosa con la base SQL Server configurada (DB_NAME, por
+defecto APLICATIVO) y genera el archivo PEE de ancho fijo. El formato es byte a
+byte idéntico al original, incluida la semántica JS (replace de primer punto,
+== laxo, Date UTC) y la escritura en latin-1 (Node escribía con encoding
+'ascii', que conserva el byte de cada carácter).
 """
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data"
 NOMINA_RE = re.compile(r"^\s+([0-9.]+)\s*([^0-9]+)\s+([0-9,.]*)\s+([0-9,.]+)\s*$")
 
 QUERY = """SELECT [nombre_apellido] as 'NOMBRE y APELLIDO'
-     ,cbu AS 'CBU'
-     ,cuil AS 'CUIL'
-     ,legajo AS 'Legajo'
-     ,LEFT(sexo,1) AS 'Sexo' 
-      ,FORMAT(f_nacimiento, 'yyyy-MM-dd') AS 'Fecha de nacimiento'
-    ,telefono AS 'Teléfono'
-    ,FORMAT(f_ingreso, 'yyyy-MM-dd') AS 'FECHA DE INGRESO'
-  
-  FROM [liquidacion].[dbo].[si_personal_datos_generales]
-  INNER JOIN [liquidacion].[dbo].[si_personal_banco]
-  ON [liquidacion].[dbo].[si_personal_banco].n_documeto = [liquidacion].[dbo].[si_personal_datos_generales].n_documento
-  WHERE f_baja is null AND legajo <> 0
-  Order by nombre_apellido ASC"""
+      ,d.apellido AS 'Apellido'
+      ,d.nombre AS 'Nombre'
+      ,b.cbu AS 'CBU'
+      ,b.cuil AS 'CUIL'
+      ,d.legajo AS 'Legajo'
+      ,LEFT(d.sexo,1) AS 'Sexo' 
+      ,FORMAT(d.f_nacimiento, 'yyyy-MM-dd') AS 'Fecha de nacimiento'
+      ,d.telefono AS 'Teléfono'
+      ,FORMAT(d.f_ingreso, 'yyyy-MM-dd') AS 'FECHA DE INGRESO'
+  FROM [dbo].[si_personal_datos_generales] AS d
+  INNER JOIN [dbo].[si_personal_banco] AS b
+          ON b.n_documeto = d.n_documento
+  WHERE d.f_baja IS NULL AND d.legajo <> 0
+  ORDER BY d.nombre_apellido ASC"""
 
 
 def parse_db_result(record: dict) -> None:
     """Port de parseDBResult(): muta el registro normalizando los campos."""
     split_name(record)
-    record["Antigüedad"] = str(date_calculation(record["FECHA DE INGRESO"])).zfill(2)
-    record["Edad"] = str(date_calculation(record["Fecha de nacimiento"])).zfill(3)
-    record["Fecha de nacimiento"] = record["Fecha de nacimiento"].replace("-", "")
-    record["CUIL"] = str(record["CUIL"]).zfill(11)
-    record["Legajo"] = str(record["Legajo"]).zfill(15)
+    ingreso = str(record.get("FECHA DE INGRESO") or "")
+    if not ingreso or ingreso[:4] in ("1900", "0000", "0001"):
+        record["Antigüedad"] = "00"
+    else:
+        record["Antigüedad"] = str(date_calculation(ingreso)).zfill(2)
+    fecha_nac = str(record.get("Fecha de nacimiento") or "")
+    if not fecha_nac or fecha_nac[:4] in ("1900", "0000", "0001"):
+        # Fecha desconocida (padrón 00000000 → 1900-01-01): el PEE oficial escribe ceros.
+        record["Edad"] = "000"
+        record["Fecha de nacimiento"] = "00000000"
+    else:
+        record["Edad"] = str(date_calculation(fecha_nac)).zfill(3)
+        record["Fecha de nacimiento"] = fecha_nac.replace("-", "")
+    record["CUIL"] = str(record["CUIL"]).strip().zfill(11)
+    # El PEE oficial alinea el legajo a la izquierda con espacios (lo hace el template).
+    record["Legajo"] = str(record["Legajo"]).strip()
 
 
 def split_name(record: dict) -> None:
-    """Port de splitName(): reparte 'NOMBRE y APELLIDO' en Nombre/Apellido."""
+    """Reparte el nombre en Apellido/Nombre (30 caracteres cada uno).
+
+    Si el registro ya trae Apellido y Nombre (columnas del padrón / de la base),
+    se respetan. Si no, se reparte 'NOMBRE y APELLIDO' por la mitad, como la app
+    original (port de splitName()).
+    """
+    apellido = str(record.get("Apellido") or "").strip()
+    nombre = str(record.get("Nombre") or "").strip()
+    if apellido and nombre:
+        record["Apellido"] = apellido.ljust(30, " ")
+        record["Nombre"] = nombre.ljust(30, " ")
+        return
     record["Nombre"] = ""
     record["Apellido"] = ""
-    names = record["NOMBRE y APELLIDO"].split(" ")
+    names = str(record.get("NOMBRE y APELLIDO") or "").split(" ")
     half = -(-len(names) // 2)  # Math.ceil
     for i, name in enumerate(names):
         if i < len(names) - half:
@@ -57,14 +82,15 @@ def date_calculation(date_str: str) -> int:
     """Port de dateCalculation(): diferencia de años.
 
     JS: new Date('yyyy-MM-dd') es UTC → getFullYear() en hora local.
-    Años anteriores a 1970 no se pueden convertir a hora local en Windows:
-    se devuelven 0 (fechas placeholder como 1900-01-01).
+    Con offset negativo (Argentina, UTC-3), el 1° de enero UTC cae el 31/12 del
+    año anterior. Se replica sin astimezone() para no fallar con fechas
+    anteriores a 1970 en Windows.
     """
     d = datetime.strptime(date_str[:10], "%Y-%m-%d")
-    if d.year < 1970:
-        return 0
-    d = d.replace(tzinfo=timezone.utc)
-    return datetime.now().year - d.astimezone().year
+    offset = datetime.now().astimezone().utcoffset()
+    if d.month == 1 and d.day == 1 and offset is not None and offset.total_seconds() < 0 and d.year > 1:
+        d = d.replace(year=d.year - 1)
+    return datetime.now().year - d.year
 
 
 def _js_strip_first_dot(value: str) -> str:
@@ -97,7 +123,7 @@ def generate(nomina_text: str, db_records: list[dict]) -> tuple[bytes, str, list
 
     output_lines = []
     no_match_lines = []
-    for line in nomina_text.split("\n"):
+    for line in re.split(r"\r\n|\r|\n", nomina_text):
         persona = _persona_from_line(line)
         if persona is None:
             continue
@@ -116,7 +142,9 @@ def generate(nomina_text: str, db_records: list[dict]) -> tuple[bytes, str, list
             out.append(val)
         output_lines.append("".join(out) + "\r\n")
 
-    content = "".join(output_lines).encode("ascii", errors="replace")
+    # Node escribía con encoding 'ascii', que conserva el byte bajo (latin-1):
+    # las Ñ/Ü salen como 0xD1/0xDC, igual que en los PEE oficiales.
+    content = "".join(output_lines).encode("latin-1", errors="replace")
     return content, output_filename(), no_match_lines
 
 

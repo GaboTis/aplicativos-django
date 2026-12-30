@@ -43,7 +43,9 @@ def modulo_requerido(modulo):
 
 
 def _descargar(content: bytes, filename: str) -> HttpResponse:
-    response = HttpResponse(content, content_type="text/plain; charset=ascii")
+    # El PEE se escribe en latin-1 (igual que el Node original, que usaba "ascii"):
+    # ASCII puro es idéntico y las Ñ/Ü viajan como 0xD1/0xDC.
+    response = HttpResponse(content, content_type="text/plain; charset=iso-8859-1")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
@@ -260,7 +262,10 @@ def _resultado_de_sesion(request):
     if not contenido_path.exists():
         return None
     stats = datos["stats"]
-    limpio = contenido_path.read_text(encoding="utf-8")
+    try:
+        limpio = contenido_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        limpio = contenido_path.read_text(encoding="latin-1")
     crudo = crudo_path.read_text(encoding="utf-8") if crudo_path.exists() else ""
     stats.setdefault("pee_lineas", limpio.count("\r\n") or len([l for l in limpio.split("\n") if l]))
     stats.setdefault("crudo_lineas", len([l for l in crudo.split("\n") if l.strip()]))
@@ -306,7 +311,7 @@ def limpiar_cas_exportar(request):
     nombre = limpiar_cas.nombre_para(formato, resultado["nombre"])
     _registrar(request, "limpiar_cas", nombre, contenido)
     tipos = {
-        "txt": "text/plain; charset=utf-8",
+        "txt": "text/plain; charset=iso-8859-1",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "pdf": "application/pdf",
     }

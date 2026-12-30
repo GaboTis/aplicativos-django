@@ -266,7 +266,7 @@ class PadronYPeoTests(SimpleTestCase):
         linea = content.decode("ascii").split("\r\n")[0]
         self.assertEqual(len(linea), 160)
         self.assertEqual(linea[0:30], "CORDOBA".ljust(30, " "))
-        self.assertEqual(linea[96:111], "000000000000042")
+        self.assertEqual(linea[96:111], "42".ljust(15))
         self.assertEqual(linea[140:150], "0217223393")   # sueldo neto sin separadores
         self.assertEqual(linea[150:160], "0000001500")   # asignación familiar
 
@@ -276,10 +276,13 @@ class PadronYPeoTests(SimpleTestCase):
         linea = content.decode("ascii").split("\r\n")[0]
         self.assertEqual(len(linea), 160)
         self.assertEqual(linea[0:30], "COSTA".ljust(30, " "))
-        self.assertEqual(linea[96:111], "000000000000017")
+        self.assertEqual(linea[96:111], "17".ljust(15))
         self.assertEqual(linea[140:150], "0126920330")
         self.assertEqual(linea[60:63], "DNI")
         self.assertEqual(linea[63:85], "0" * 22)  # CBU vacío → ceros
+        self.assertEqual(linea[112:115], "000")   # edad
+        self.assertEqual(linea[115:123], "00000000")  # fecha desconocida
+        self.assertEqual(linea[138:140], "00")    # antigüedad
 
     def test_leer_padron_union_todo(self):
         import io
@@ -297,9 +300,12 @@ class PadronYPeoTests(SimpleTestCase):
         self.assertEqual(stats["registros"], 1)
         r = registros[0]
         self.assertEqual(r["NOMBRE y APELLIDO"], "PEREYRA JORGE ALBERTO")
+        self.assertEqual(r["Apellido"], "PEREYRA")
+        self.assertEqual(r["Nombre"], "JORGE ALBERTO")
         self.assertEqual(r["CUIL"], "20136084535")
         self.assertEqual(r["Fecha de nacimiento"], "1959-11-25")
         self.assertEqual(r["Legajo"], "190")
+        self.assertTrue(r["FECHA DE INGRESO"].endswith("-07-01"))
 
     def test_leer_padron_planilla_personal(self):
         import io

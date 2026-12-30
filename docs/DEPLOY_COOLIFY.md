@@ -11,19 +11,21 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 | Compose para Coolify | `/docker-compose.coolify.yml` |
 | Puerto de la app | `8000` interno → host `8010` (el 8000 lo usa la UI de Coolify) |
 | Dominio | `https://aplicativo.municipioderawson.gob.ar` (proxy Traefik → servicio `web`:8000) |
-| SQL Server (módulo CAS) | **nuevo SQL Server 2022** (IP a definir) → ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md) |
+| SQL Server (módulo CAS) | **`10.12.0.252:1433`**, base `APLICATIVO` → ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md) |
 | SQL Server anterior | `10.10.0.6:1433` — no alcanzable desde Coolify (ver más abajo) |
 | Volúmenes | `appdata` (SQLite: usuarios/auditoría), `applogs` (logs de no-coincidencia) |
 
 ## ⚠️ Módulo CAS: SQL Server 2022 (servidor nuevo)
 
-El camino nuevo es un **SQL Server 2022** con la base `liquidacion`. Se crea con
-[`docs/sql/crear_bd_liquidacion_mssql2022.sql`](sql/crear_bd_liquidacion_mssql2022.sql)
+El camino nuevo es un **SQL Server 2022** (`10.12.0.252:1433`) con la base
+`APLICATIVO`. Se crea con
+[`docs/sql/crear_bd_aplicativo_mssql2022.sql`](sql/crear_bd_aplicativo_mssql2022.sql)
 y se configura con las variables `DB_*` (ver la guía paso a paso en
 [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md)):
 
-- El script crea la base, las tablas `si_personal_datos_generales` y
-  `si_personal_banco`, y el login de solo lectura `aplicativos_ro`.
+- El script crea la base, las tablas `si_personal_datos_generales` (con
+  `apellido`/`nombre` opcionales) y `si_personal_banco`, y el login de solo
+  lectura `aplicativos_ro`.
 - La app se conecta con `DB_ENCRYPT=yes` (TLS 1.2) usando el driver ODBC 18 que
   ya está en la imagen.
 - **Limpiar CAS** (`/limpiar-cas/`) no usa SQL: procesa Excel subidos. SQL
@@ -69,9 +71,9 @@ funcionar sin depender de esa ruta.
 |---|---|---|
 | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_hex(32))"` | sesiones Django |
 | `ALLOWED_HOSTS` | `*` (o el dominio final) | |
-| `DB_HOST` | IP del SQL Server 2022 | ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md) |
+| `DB_HOST` | `10.12.0.252` | SQL Server 2022 (ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md)) |
 | `DB_PORT` | `1433` | |
-| `DB_NAME` | `liquidacion` | |
+| `DB_NAME` | `APLICATIVO` | |
 | `DB_USER` | `aplicativos_ro` | login de solo lectura que crea el script |
 | `DB_PASSWORD` | clave de `aplicativos_ro` | la definida en el script SQL |
 | `DB_ENCRYPT` | `yes` | SQL Server 2022 (TLS 1.2); `no` solo para el servidor viejo |
