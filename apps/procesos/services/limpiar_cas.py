@@ -7,6 +7,7 @@ idénticas a las que consume el módulo CAS para generar el PEE.
 """
 import re
 from datetime import datetime
+from pathlib import Path
 
 from .cas import NOMINA_RE
 
@@ -126,3 +127,80 @@ def nombre_para(formato: str, nombre_txt: str) -> str:
     """Cambia la extensión del nombre base según el formato de exportación."""
     base = nombre_txt[:-4] if nombre_txt.lower().endswith(".txt") else nombre_txt
     return f"{base}.{formato}"
+
+
+# ------------------------------------------------------------------ PEE (160 columnas)
+def _clave_legajo(legajo_raw: str) -> str:
+    """'017'/'2.175' → '17'/'2175' (misma clave que el padrón y la liquidación)."""
+    digitos = legajo_raw.replace(".", "", 1)
+    try:
+        return str(int(digitos))
+    except ValueError:
+        return digitos
+
+
+def _personas(nomina_texto: str, liquidacion: dict | None = None):
+    """Genera (legajo, nombre, asig_digitos, neto_digitos) por línea de nómina.
+
+    Si hay liquidación (CAS YYMM.xlsx: NETO DE COBRO / ASIG FAM), los importes
+    finales salen de ahí (es lo que usa el PEE oficial); si no, del propio crudo.
+    """
+    liquidacion = liquidacion or {}
+    for l in nomina_texto.split("\n"):
+        l = l.rstrip("\r")
+        m = NOMINA_RE.match(l)
+        if not m:
+            continue
+        clave = _clave_legajo(m.group(1))
+        liq = liquidacion.get(clave)
+        if liq:
+            asig = liq.get("asig") or "0"
+            neto = liq.get("neto") or "0"
+        else:
+            asig = m.group(3).replace(".", "").replace(",", "")
+            neto = m.group(4).replace(".", "").replace(",", "")
+        yield clave, m.group(2).strip(), asig, neto
+
+
+def nomina_normalizada(texto: str, liquidacion: dict | None = None) -> str:
+    """Nómina con montos solo dígitos y ordenada por nombre (como el PEE oficial)."""
+    personas = sorted(_personas(texto, liquidacion), key=lambda p: (p[1], p[0]))
+    lineas = [f"   {clave} {nombre} {asig} {neto}" for clave, nombre, asig, neto in personas]
+    return "\n".join(lineas) + ("\n" if lineas else "")
+
+
+def generar_pee(nomina_texto: str, records: list[dict],
+                liquidacion: dict | None = None) -> tuple[bytes, str, list[str]]:
+    """PEE completo: nómina limpia + padrón (misma maquinaria que el módulo CAS)."""
+    from .cas import generate
+
+    return generate(nomina_normalizada(nomina_texto, liquidacion), records)
+
+
+def generar_pee_sin_padron(nomina_texto: str, liquidacion: dict | None = None) -> bytes:
+    """PEE con los campos del padrón vacíos (defaults del template) cuando no hay padrón."""
+    import json
+
+    from .cas import split_name
+
+    template = json.loads((Path(__file__).resolve().parent.parent.parent.parent /
+                           "data" / "CAS.json").read_text(encoding="utf-8"))
+    salida = []
+    for clave, nombre, asig, neto in _personas(nomina_texto, liquidacion):
+        record = {"NOMBRE y APELLIDO": nombre, "CBU": "", "CUIL": "",
+                  "Sexo": " ", "Teléfono": "", "FECHA DE INGRESO": "1900-01-01"}
+        split_name(record)  # reparte el nombre en Apellido/Nombre con padding 30
+        merged = {**record, "Legajo": clave.zfill(15),
+                  "Sueldo Neto": neto, "Asignación Familiar": asig}
+        out = []
+        for campo in template:
+            val = str(merged.get(campo["name"]) or campo.get("defaultValue") or "")
+            if campo["name"] not in ("Sueldo Neto", "Asignación Familiar"):
+                val = val.replace(",", "")
+            val = val[: campo["length"]]
+            if campo.get("padding"):
+                val = val.rjust(campo["length"], campo["fill"]) if campo["padding"] == "Start" \
+                    else val.ljust(campo["length"], campo["fill"])
+            out.append(val)
+        salida.append("".join(out) + "\r\n")
+    return "".join(salida).encode("ascii", errors="replace")

@@ -10,12 +10,12 @@ from apps.cuentas.roles import usuario_tiene_modulo
 
 from .forms import Form931, FormCAS, FormCAS2, FormLimpiarCas, FormObraSocial
 from .models import RegistroProceso
-from .services import cas, cas2, form931, limpiar_cas, mssql, obra_social
+from .services import cas, cas2, form931, limpiar_cas, mssql, obra_social, padron
 
 MODULOS = {
     "931": {"titulo": "AFIP 931", "descripcion": "Formulario 931 (sueldos + aguinaldo)", "view": "procesos:afip"},
     "cas": {"titulo": "CAS — Informe", "descripcion": "Caja de Acción Social (PEE)", "view": "procesos:cas"},
-    "limpiar_cas": {"titulo": "CAS — Limpiar crudo", "descripcion": "Limpia el reporte impreso (páginas y encabezados) y deja la nómina para el módulo CAS", "view": "procesos:limpiar_cas"},
+    "limpiar_cas": {"titulo": "CAS — Limpiar crudo", "descripcion": "Limpia el reporte impreso, lo cruza con el padrón y la liquidación y genera el PEE de 160 columnas", "view": "procesos:limpiar_cas"},
     "cas2": {"titulo": "CAS — Descuentos", "descripcion": "Descuentos de la Caja de Acción Social (ADP)", "view": "procesos:cas2"},
     "obra_social": {"titulo": "Obra Social", "descripcion": "Archivo CDS + órdenes descontadas (ADS)", "view": "procesos:obra_social"},
     "usuarios": {"titulo": "Usuarios", "descripcion": "Administrar usuarios y roles", "view": "cuentas:usuarios"},
@@ -117,12 +117,44 @@ def limpiar_cas_view(request):
         form = FormLimpiarCas(request.POST, request.FILES)
         if form.is_valid():
             raw = request.FILES["crudo"].read()
-            content, filename, stats = limpiar_cas.limpiar(raw)
-            if not content:
+            nomina, _, stats = limpiar_cas.limpiar(raw)
+            if not nomina:
                 messages.error(request, "No se encontraron registros de nómina en el archivo "
                                        "(¿es el reporte impreso de la CAS?).")
                 return render(request, "procesos/limpiar_cas.html",
                               {"form": form, "modulo": MODULOS["limpiar_cas"]})
+            nomina_texto = nomina.decode("utf-8")
+            archivo_liquidacion = request.FILES.get("liquidacion")
+            liquidacion = {}
+            if archivo_liquidacion:
+                liquidacion, stats_liq = padron.leer_liquidacion(archivo_liquidacion.read())
+                if not liquidacion:
+                    messages.error(request, "No se pudo leer la liquidación: "
+                                           f"{stats_liq.get('error', 'sin registros')}.")
+                    return render(request, "procesos/limpiar_cas.html",
+                                  {"form": form, "modulo": MODULOS["limpiar_cas"]})
+                stats.update({"liquidacion_registros": len(liquidacion)})
+            archivo_padron = request.FILES.get("padron")
+            if archivo_padron:
+                records, stats_padron = padron.leer_padron(archivo_padron.read())
+                if not records:
+                    messages.error(request, "No se pudo leer el padrón: "
+                                           f"{stats_padron.get('error', 'sin registros')}.")
+                    return render(request, "procesos/limpiar_cas.html",
+                                  {"form": form, "modulo": MODULOS["limpiar_cas"]})
+                content, filename, no_match = limpiar_cas.generar_pee(
+                    nomina_texto, records, liquidacion or None)
+                if no_match:
+                    log_file = settings.LOG_DIR / f"no_match_on_{filename}"
+                    with log_file.open("a", encoding="utf-8") as fh:
+                        fh.write("".join(no_match))
+                stats.update({"no_match": len(no_match), "padron_registros": len(records),
+                              "sin_cuil": stats_padron.get("sin_cuil", 0),
+                              "sin_cbu": stats_padron.get("sin_cbu", 0), "sin_padron": False})
+            else:
+                content = limpiar_cas.generar_pee_sin_padron(nomina_texto, liquidacion or None)
+                filename = cas.output_filename()
+                stats.update({"sin_padron": True, "no_match": 0})
             # El resultado se guarda en disco (puede ser grande); en la sesión solo un token.
             token = uuid.uuid4().hex
             destino = settings.TMP_DIR / "limpiar_cas"
@@ -135,8 +167,13 @@ def limpiar_cas_view(request):
                 "nombre": filename,
                 "stats": stats,
             }
-            messages.success(request, f"Archivo limpio: {stats['registros']} registros · "
-                                      f"{stats['paginas']} página(s) · mes: {stats['mes']}.")
+            mensaje = (f"Archivo normalizado (PEE): {stats['registros']} registros · "
+                       f"mes: {stats['mes']}.")
+            if stats.get("sin_padron"):
+                mensaje += " Sin padrón: CBU/CUIL/edad quedaron vacíos."
+            elif stats.get("no_match"):
+                mensaje += f" {stats['no_match']} legajos sin padrón (ver log)."
+            messages.success(request, mensaje)
             return redirect("procesos:limpiar_cas_resultado")
     else:
         form = FormLimpiarCas()

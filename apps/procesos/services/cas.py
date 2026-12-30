@@ -57,8 +57,13 @@ def date_calculation(date_str: str) -> int:
     """Port de dateCalculation(): diferencia de años.
 
     JS: new Date('yyyy-MM-dd') es UTC → getFullYear() en hora local.
+    Años anteriores a 1970 no se pueden convertir a hora local en Windows:
+    se devuelven 0 (fechas placeholder como 1900-01-01).
     """
-    d = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    d = datetime.strptime(date_str[:10], "%Y-%m-%d")
+    if d.year < 1970:
+        return 0
+    d = d.replace(tzinfo=timezone.utc)
     return datetime.now().year - d.astimezone().year
 
 

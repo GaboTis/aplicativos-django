@@ -122,31 +122,169 @@ class LimpiarCasFlujoWebTests(TestCase):
         self.user = get_user_model().objects.create_superuser("lcadmin", "x@x.com", "pass12345")
         self.client.login(username="lcadmin", password="pass12345")
 
-    def _post_crudo(self):
+    def _post_crudo(self, padron=None):
         from django.core.files.uploadedfile import SimpleUploadedFile
         archivo = SimpleUploadedFile("crudo.txt", RAW_SINTETICO.encode("cp850"),
                                      content_type="text/plain")
-        return self.client.post("/limpiar-cas/", {"crudo": archivo})
+        datos = {"crudo": archivo}
+        if padron:
+            datos["padron"] = padron
+        return self.client.post("/limpiar-cas/", datos)
 
-    def test_flujo_comparacion_y_exportaciones(self):
+    def _padron_xlsx(self) -> bytes:
+        import io
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["APELLIDO", "NOMBRE", "CBU", "CUIL", "Legajo", "Sexo",
+                   "EDAD", "FECHA_NACIMENTO", "TELEFONO", "ANTIGÜEDAD"])
+        ws.append(["CORDOBA", "ROBERTO JOSE", "045000700280007134", "20147141360", 42, "M",
+                   "047", "19761125", "2644000000", "12"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    def test_flujo_comparacion_y_exportaciones_sin_padron(self):
         r = self._post_crudo()
         self.assertRedirects(r, "/limpiar-cas/resultado/")
         r = self.client.get("/limpiar-cas/resultado/")
         self.assertEqual(r.status_code, 200)
         html = r.content.decode("utf-8")
         self.assertIn("Comparación", html)
-        self.assertIn("COSTA MIGUEL ANGEL", html)
+        self.assertIn("COSTA", html)
         self.assertIn("MUNICIPALIDAD DE LA CIUDAD DE RAWSON", html)  # el crudo visible
-        for fmt, tipo, magico in [("txt", "text/plain", b"COSTA MIGUEL ANGEL"),
+        self.assertIn("sin padrón", html)
+        for fmt, tipo, magico in [("txt", "text/plain", b"COSTA"),
                                   ("docx", "application/vnd.openxmlformats-officedocument"
                                            ".wordprocessingml.document", b"PK"),
                                   ("pdf", "application/pdf", b"%PDF")]:
             r = self.client.get(f"/limpiar-cas/exportar/?formato={fmt}")
             self.assertEqual(r.status_code, 200, fmt)
             self.assertIn(tipo, r["Content-Type"])
-            self.assertIn("CAS_JUNIO2026_limpia", r["Content-Disposition"])
+            self.assertRegex(r["Content-Disposition"], r"PEE\d{8}")
             self.assertTrue(bytes(r.content).startswith(magico) or magico in bytes(r.content))
+
+    def test_flujo_con_padron_genera_pee_completo(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        padron = SimpleUploadedFile("padron.xlsx", self._padron_xlsx(),
+                                    content_type="application/vnd.openxmlformats-officedocument"
+                                                 ".spreadsheetml.sheet")
+        r = self._post_crudo(padron)
+        self.assertRedirects(r, "/limpiar-cas/resultado/")
+        html = self.client.get("/limpiar-cas/resultado/").content.decode("utf-8")
+        self.assertIn("padrón: 1 personas", html)
+        self.assertIn("20147141360", html)  # CUIL del padrón (11 columnas)
+        txt = self.client.get("/limpiar-cas/exportar/?formato=txt")
+        linea = txt.content.decode("utf-8").split("\r\n")[0]
+        self.assertEqual(len(linea), 160)
+        self.assertEqual(linea[0:30], "CORDOBA".ljust(30, " "))
+        self.assertEqual(linea[140:150], "0217223393")  # neto 2.172.233,93 → dígitos + zfill 10
 
     def test_resultado_sin_sesion_redirige(self):
         r = self.client.get("/limpiar-cas/resultado/")
         self.assertRedirects(r, "/limpiar-cas/")
+
+
+class PadronYPeoTests(SimpleTestCase):
+    def test_nomina_normalizada_digitos(self):
+        from apps.procesos.services.limpiar_cas import nomina_normalizada
+        out = nomina_normalizada("    042 CORDOBA ROBERTO JOSE        15,00  2172.233,93\n")
+        self.assertNotIn("15,00", out)
+        self.assertIn("1500 217223393", out)
+        self.assertIn("42 CORDOBA ROBERTO JOSE", out)
+
+    def test_generar_pee_160_columnas(self):
+        from apps.procesos.services.limpiar_cas import generar_pee
+        records = [{
+            "NOMBRE y APELLIDO": "CORDOBA ROBERTO JOSE", "CBU": "045000700280007134",
+            "CUIL": "20147141360", "Legajo": "42", "Sexo": "M",
+            "Fecha de nacimiento": "1976-11-25", "Teléfono": "2644000000",
+            "FECHA DE INGRESO": "2014-01-01",
+        }]
+        content, filename, no_match = generar_pee(
+            "    042 CORDOBA ROBERTO JOSE        15,00  2172.233,93\n", records)
+        self.assertEqual(no_match, [])
+        self.assertRegex(filename, r"^PEE\d{8}\.txt$")
+        linea = content.decode("ascii").split("\r\n")[0]
+        self.assertEqual(len(linea), 160)
+        self.assertEqual(linea[0:30], "CORDOBA".ljust(30, " "))
+        self.assertEqual(linea[96:111], "000000000000042")
+        self.assertEqual(linea[140:150], "0217223393")   # sueldo neto sin separadores
+        self.assertEqual(linea[150:160], "0000001500")   # asignación familiar
+
+    def test_generar_pee_sin_padron_defaults(self):
+        from apps.procesos.services.limpiar_cas import generar_pee_sin_padron
+        content = generar_pee_sin_padron("    017 COSTA MIGUEL ANGEL                 1269.203,30\n")
+        linea = content.decode("ascii").split("\r\n")[0]
+        self.assertEqual(len(linea), 160)
+        self.assertEqual(linea[0:30], "COSTA".ljust(30, " "))
+        self.assertEqual(linea[96:111], "000000000000017")
+        self.assertEqual(linea[140:150], "0126920330")
+        self.assertEqual(linea[60:63], "DNI")
+        self.assertEqual(linea[63:85], "0" * 22)  # CBU vacío → ceros
+
+    def test_leer_padron_union_todo(self):
+        import io
+        from openpyxl import Workbook
+        from apps.procesos.services.padron import leer_padron
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["APELLIDO", "Union_todo08_NOMBRE", "CBU", "CUIL", "Legajo", "Sexo",
+                   "EDAD", "FECHA_NACIMENTO", "TELEFONO", "ANTIGÜEDAD"])
+        ws.append(["PEREYRA", "JORGE ALBERTO", "045000700280007134", "20136084535", 190, "M",
+                   "065", "19591125", "2644000000", "42"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        registros, stats = leer_padron(buf.getvalue())
+        self.assertEqual(stats["registros"], 1)
+        r = registros[0]
+        self.assertEqual(r["NOMBRE y APELLIDO"], "PEREYRA JORGE ALBERTO")
+        self.assertEqual(r["CUIL"], "20136084535")
+        self.assertEqual(r["Fecha de nacimiento"], "1959-11-25")
+        self.assertEqual(r["Legajo"], "190")
+
+    def test_leer_padron_planilla_personal(self):
+        import io
+        from openpyxl import Workbook
+        from apps.procesos.services.padron import leer_padron
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["LEGAJO", "APELLIDO Y NOMBRE", "CUIL", "DNI", "SEXO", "REG"])
+        ws.append([17, "COSTA MIGUEL ANGEL", "20147141360", "14714136", "M", "1"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        registros, stats = leer_padron(buf.getvalue())
+        self.assertEqual(stats["registros"], 1)
+        self.assertEqual(registros[0]["Legajo"], "17")
+        self.assertEqual(registros[0]["NOMBRE y APELLIDO"], "COSTA MIGUEL ANGEL")
+        self.assertEqual(stats["sin_cuil"], 0)
+
+class LiquidacionTests(SimpleTestCase):
+    def test_leer_liquidacion(self):
+        import io
+        from openpyxl import Workbook
+        from apps.procesos.services.padron import leer_liquidacion
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["LEGAJO", "APELLIDO Y NBRE", "ASIG FAM", "NETO DE COBRO"])
+        ws.append([17, "COSTA MIGUEL ANGEL", "", "1182488.33"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        datos, stats = leer_liquidacion(buf.getvalue())
+        self.assertEqual(stats["registros"], 1)
+        self.assertEqual(datos["17"], {"neto": "118248833", "asig": ""})
+
+    def test_generar_pee_usa_neto_de_liquidacion(self):
+        from apps.procesos.services.limpiar_cas import generar_pee
+        records = [{
+            "NOMBRE y APELLIDO": "COSTA MIGUEL ANGEL", "CBU": "045000700280007134",
+            "CUIL": "20147141360", "Legajo": "17", "Sexo": "M",
+            "Fecha de nacimiento": "1961-12-13", "Teléfono": "2644000000",
+            "FECHA DE INGRESO": "2012-01-01",
+        }]
+        liquidacion = {"17": {"neto": "118248833", "asig": "0"}}
+        content, _, _ = generar_pee(
+            "    017 COSTA MIGUEL ANGEL                 1269.203,30\n", records, liquidacion)
+        linea = content.decode("ascii").split("\r\n")[0]
+        self.assertEqual(linea[140:150], "0118248833")   # NETO DE COBRO, no el del crudo
+        self.assertEqual(linea[150:160], "0000000000")

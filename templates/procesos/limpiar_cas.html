@@ -36,8 +36,9 @@
   <p class="muted">
     Mes: <strong>{{ resultado.stats.mes }}</strong> ·
     <strong>{{ resultado.stats.registros }}</strong> registros ·
-    {{ resultado.stats.paginas }} página(s) ·
-    {{ resultado.stats.descartadas }} líneas de encabezado/pie descartadas ·
+    {{ resultado.stats.paginas }} página(s) del crudo ·
+    {% if resultado.stats.sin_padron %}⚠️ sin padrón (CBU/CUIL/edad vacíos){% else %}padrón: {{ resultado.stats.padron_registros }} personas{% endif %}
+    {% if resultado.stats.no_match %} · <strong>{{ resultado.stats.no_match }}</strong> legajos sin padrón{% endif %} ·
     archivo: <code>{{ resultado.nombre }}</code>
   </p>
   <div class="compare-grid">
@@ -46,7 +47,7 @@
       <pre class="compare-pre">{{ resultado.crudo_visible }}</pre>
     </div>
     <div>
-      <h3>Normalizado ({{ resultado.stats.registros }} líneas)</h3>
+      <h3>Normalizado PEE ({{ resultado.stats.registros }} líneas de 160 columnas)</h3>
       <pre class="compare-pre">{{ resultado.limpio }}</pre>
     </div>
   </div>
