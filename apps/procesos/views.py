@@ -1,4 +1,4 @@
-import base64
+import uuid
 
 from django.conf import settings
 from django.contrib import messages
@@ -123,9 +123,15 @@ def limpiar_cas_view(request):
                                        "(¿es el reporte impreso de la CAS?).")
                 return render(request, "procesos/limpiar_cas.html",
                               {"form": form, "modulo": MODULOS["limpiar_cas"]})
+            # El resultado se guarda en disco (puede ser grande); en la sesión solo un token.
+            token = uuid.uuid4().hex
+            destino = settings.TMP_DIR / "limpiar_cas"
+            destino.mkdir(parents=True, exist_ok=True)
+            (destino / f"{token}.txt").write_bytes(content)
+            (destino / f"{token}.crudo").write_text(limpiar_cas.crudo_visible(raw),
+                                                    encoding="utf-8")
             request.session["limpiar_cas"] = {
-                "contenido_b64": base64.b64encode(content).decode("ascii"),
-                "crudo_visible": limpiar_cas.crudo_visible(raw),
+                "token": token,
                 "nombre": filename,
                 "stats": stats,
             }
@@ -137,40 +143,53 @@ def limpiar_cas_view(request):
     return render(request, "procesos/limpiar_cas.html", {"form": form, "modulo": MODULOS["limpiar_cas"]})
 
 
-@modulo_requerido("limpiar_cas")
-def limpiar_cas_resultado(request):
+def _resultado_de_sesion(request):
+    """Lee el resultado guardado en disco a partir del token de sesión."""
     datos = request.session.get("limpiar_cas")
     if not datos:
+        return None
+    destino = settings.TMP_DIR / "limpiar_cas"
+    contenido_path = destino / f"{datos['token']}.txt"
+    crudo_path = destino / f"{datos['token']}.crudo"
+    if not contenido_path.exists():
+        return None
+    return {
+        "stats": datos["stats"],
+        "nombre": datos["nombre"],
+        "token": datos["token"],
+        "crudo_visible": crudo_path.read_text(encoding="utf-8"),
+        "limpio": contenido_path.read_text(encoding="utf-8"),
+    }
+
+
+@modulo_requerido("limpiar_cas")
+def limpiar_cas_resultado(request):
+    resultado = _resultado_de_sesion(request)
+    if not resultado:
         messages.info(request, "No hay un procesamiento activo: subí el archivo crudo.")
         return redirect("procesos:limpiar_cas")
-    contenido = base64.b64decode(datos["contenido_b64"]).decode("utf-8")
     return render(request, "procesos/limpiar_cas.html", {
         "modulo": MODULOS["limpiar_cas"],
         "form": FormLimpiarCas(),
-        "resultado": {
-            "stats": datos["stats"],
-            "nombre": datos["nombre"],
-            "crudo_visible": datos["crudo_visible"],
-            "limpio": contenido,
-        },
+        "resultado": resultado,
     })
 
 
 @modulo_requerido("limpiar_cas")
 def limpiar_cas_exportar(request):
     formato = request.GET.get("formato", "txt")
-    datos = request.session.get("limpiar_cas")
-    if not datos or formato not in ("txt", "docx", "pdf"):
+    resultado = _resultado_de_sesion(request)
+    if not resultado or formato not in ("txt", "docx", "pdf"):
         messages.error(request, "No hay resultado para exportar o el formato no es válido.")
         return redirect("procesos:limpiar_cas")
-    contenido = base64.b64decode(datos["contenido_b64"])
-    titulo = f"CAS — Nómina limpia ({datos['stats'].get('mes', '')})"
+    contenido = (settings.TMP_DIR / "limpiar_cas" / f"{resultado['token']}.txt").read_bytes()
+    titulo = f"CAS — Nómina limpia ({resultado['stats'].get('mes', '')})"
     try:
         contenido_salida = limpiar_cas.exportar(contenido, formato, titulo)
     except Exception as exc:  # dependencias de exportación no disponibles
         messages.error(request, f"No se pudo exportar a {formato}: {exc}")
         return redirect("procesos:limpiar_cas_resultado")
-    nombre = limpiar_cas.nombre_para(formato, datos["nombre"])
+    nombre = limpiar_cas.nombre_para(formato, resultado["nombre"])
     _registrar(request, "limpiar_cas", nombre, contenido)
     tipos = {
         "txt": "text/plain; charset=utf-8",

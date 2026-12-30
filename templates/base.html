@@ -19,6 +19,7 @@
       <a href="{% url 'procesos:inicio' %}" class="nav-link {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">Inicio</a>
       {% if '931' in modulos_clave %}<a href="{% url 'procesos:afip' %}" class="nav-link {% if request.resolver_match.url_name == 'afip' %}active{% endif %}">931</a>{% endif %}
       {% if 'cas' in modulos_clave %}<a href="{% url 'procesos:cas' %}" class="nav-link {% if request.resolver_match.url_name == 'cas' %}active{% endif %}">CAS</a>{% endif %}
+      {% if 'limpiar_cas' in modulos_clave %}<a href="{% url 'procesos:limpiar_cas' %}" class="nav-link {% if request.resolver_match.url_name == 'limpiar_cas' %}active{% endif %}">Limpiar CAS</a>{% endif %}
       {% if 'cas2' in modulos_clave %}<a href="{% url 'procesos:cas2' %}" class="nav-link {% if request.resolver_match.url_name == 'cas2' %}active{% endif %}">Descuentos</a>{% endif %}
       {% if 'obra_social' in modulos_clave %}<a href="{% url 'procesos:obra_social' %}" class="nav-link {% if request.resolver_match.url_name == 'obra_social' %}active{% endif %}">Obra Social</a>{% endif %}
       {% if 'usuarios' in modulos_clave %}<a href="{% url 'cuentas:usuarios' %}" class="nav-link {% if request.resolver_match.url_name == 'usuarios' %}active{% endif %}">Usuarios</a>{% endif %}
