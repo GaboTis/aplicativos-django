@@ -16,6 +16,11 @@ class FormCAS2(forms.Form):
     prestamo = forms.FileField(label="Archivo Prestamo Descontado")
 
 
+class FormLimpiarCas(forms.Form):
+    crudo = forms.FileField(label="Reporte impreso de la CAS (crudo)",
+                            help_text="El listado con páginas y encabezados; se limpia y queda la nómina.")
+
+
 class FormObraSocial(forms.Form):
     cds = forms.FileField(label="Archivo CDS")
     ordenes = forms.FileField(label="Archivo Órdenes Descontadas")

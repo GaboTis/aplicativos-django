@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 GRUPO_ADMIN = "Administradores"
 GRUPO_USUARIO = "Usuarios"
 
-MODULOS_PROCESO = ("931", "cas", "cas2", "obra_social")
+MODULOS_PROCESO = ("931", "cas", "limpiar_cas", "cas2", "obra_social")
 MODULO_USUARIOS = "usuarios"
 
 

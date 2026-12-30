@@ -10,3 +10,8 @@ crosscheck/out/
 .dsh/
 .playwright-cli/
 
+
+# Datos de la CAS (nóminas, padrones, Access): no se versionan
+CAS/
+CAS.zip
+

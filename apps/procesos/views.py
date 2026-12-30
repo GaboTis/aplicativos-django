@@ -1,3 +1,5 @@
+import base64
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,13 +8,14 @@ from django.shortcuts import redirect, render
 
 from apps.cuentas.roles import usuario_tiene_modulo
 
-from .forms import Form931, FormCAS, FormCAS2, FormObraSocial
+from .forms import Form931, FormCAS, FormCAS2, FormLimpiarCas, FormObraSocial
 from .models import RegistroProceso
-from .services import cas, cas2, form931, mssql, obra_social
+from .services import cas, cas2, form931, limpiar_cas, mssql, obra_social
 
 MODULOS = {
     "931": {"titulo": "AFIP 931", "descripcion": "Formulario 931 (sueldos + aguinaldo)", "view": "procesos:afip"},
     "cas": {"titulo": "CAS — Informe", "descripcion": "Caja de Acción Social (PEE)", "view": "procesos:cas"},
+    "limpiar_cas": {"titulo": "CAS — Limpiar crudo", "descripcion": "Limpia el reporte impreso (páginas y encabezados) y deja la nómina para el módulo CAS", "view": "procesos:limpiar_cas"},
     "cas2": {"titulo": "CAS — Descuentos", "descripcion": "Descuentos de la Caja de Acción Social (ADP)", "view": "procesos:cas2"},
     "obra_social": {"titulo": "Obra Social", "descripcion": "Archivo CDS + órdenes descontadas (ADS)", "view": "procesos:obra_social"},
     "usuarios": {"titulo": "Usuarios", "descripcion": "Administrar usuarios y roles", "view": "cuentas:usuarios"},
@@ -106,6 +109,77 @@ def cas_view(request):
     else:
         form = FormCAS()
     return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas"]})
+
+
+@modulo_requerido("limpiar_cas")
+def limpiar_cas_view(request):
+    if request.method == "POST":
+        form = FormLimpiarCas(request.POST, request.FILES)
+        if form.is_valid():
+            raw = request.FILES["crudo"].read()
+            content, filename, stats = limpiar_cas.limpiar(raw)
+            if not content:
+                messages.error(request, "No se encontraron registros de nómina en el archivo "
+                                       "(¿es el reporte impreso de la CAS?).")
+                return render(request, "procesos/limpiar_cas.html",
+                              {"form": form, "modulo": MODULOS["limpiar_cas"]})
+            request.session["limpiar_cas"] = {
+                "contenido_b64": base64.b64encode(content).decode("ascii"),
+                "crudo_visible": limpiar_cas.crudo_visible(raw),
+                "nombre": filename,
+                "stats": stats,
+            }
+            messages.success(request, f"Archivo limpio: {stats['registros']} registros · "
+                                      f"{stats['paginas']} página(s) · mes: {stats['mes']}.")
+            return redirect("procesos:limpiar_cas_resultado")
+    else:
+        form = FormLimpiarCas()
+    return render(request, "procesos/limpiar_cas.html", {"form": form, "modulo": MODULOS["limpiar_cas"]})
+
+
+@modulo_requerido("limpiar_cas")
+def limpiar_cas_resultado(request):
+    datos = request.session.get("limpiar_cas")
+    if not datos:
+        messages.info(request, "No hay un procesamiento activo: subí el archivo crudo.")
+        return redirect("procesos:limpiar_cas")
+    contenido = base64.b64decode(datos["contenido_b64"]).decode("utf-8")
+    return render(request, "procesos/limpiar_cas.html", {
+        "modulo": MODULOS["limpiar_cas"],
+        "form": FormLimpiarCas(),
+        "resultado": {
+            "stats": datos["stats"],
+            "nombre": datos["nombre"],
+            "crudo_visible": datos["crudo_visible"],
+            "limpio": contenido,
+        },
+    })
+
+
+@modulo_requerido("limpiar_cas")
+def limpiar_cas_exportar(request):
+    formato = request.GET.get("formato", "txt")
+    datos = request.session.get("limpiar_cas")
+    if not datos or formato not in ("txt", "docx", "pdf"):
+        messages.error(request, "No hay resultado para exportar o el formato no es válido.")
+        return redirect("procesos:limpiar_cas")
+    contenido = base64.b64decode(datos["contenido_b64"])
+    titulo = f"CAS — Nómina limpia ({datos['stats'].get('mes', '')})"
+    try:
+        contenido_salida = limpiar_cas.exportar(contenido, formato, titulo)
+    except Exception as exc:  # dependencias de exportación no disponibles
+        messages.error(request, f"No se pudo exportar a {formato}: {exc}")
+        return redirect("procesos:limpiar_cas_resultado")
+    nombre = limpiar_cas.nombre_para(formato, datos["nombre"])
+    _registrar(request, "limpiar_cas", nombre, contenido)
+    tipos = {
+        "txt": "text/plain; charset=utf-8",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "pdf": "application/pdf",
+    }
+    response = HttpResponse(contenido_salida, content_type=tipos[formato])
+    response["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return response
 
 
 @modulo_requerido("cas2")
