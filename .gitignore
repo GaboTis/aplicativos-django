@@ -15,3 +15,5 @@ crosscheck/out/
 CAS/
 CAS.zip
 
+# Originales de marca (los derivados optimizados viven en static/img/)
+imagnes/

@@ -1,14 +1,23 @@
 {% extends "base.html" %}
 {% block title %}{{ titulo }} · Aplicativos Municipalidad{% endblock %}
 {% block content %}
-<section class="panel form-panel">
-  <h1>{{ titulo }}</h1>
-  <p class="muted">
-    {% if modo == "crear" %}Creá un usuario y asignale un rol.{% else %}Actualizá el nombre, rol o contraseña.{% endif %}
-  </p>
+<header class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">
+      <a href="{% url 'procesos:inicio' %}">Inicio</a>
+      <span class="sep">/</span>
+      <a href="{% url 'cuentas:usuarios' %}">Usuarios</a>
+      <span class="sep">/</span>
+      <span>{{ titulo }}</span>
+    </p>
+    <h1>{{ titulo }}</h1>
+    <p class="lede">{% if modo == "crear" %}Creá un usuario y asignale un rol.{% else %}Actualizá el nombre, rol o contraseña.{% endif %}</p>
+  </div>
+</header>
 
+<section class="panel form-panel">
   {% if form.errors %}
-  <div class="toast toast-error">Revisá los campos marcados.</div>
+  <div class="toast toast-error" role="alert">Revisá los campos marcados.</div>
   {% endif %}
 
   <form method="post" class="stack">
@@ -22,8 +31,8 @@
     </div>
     {% endfor %}
     <div class="form-actions">
-      <button type="submit" class="btn-primary">Guardar</button>
-      <a class="btn-ghost" href="{% url 'cuentas:usuarios' %}">Cancelar</a>
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      <a class="btn btn-ghost" href="{% url 'cuentas:usuarios' %}">Cancelar</a>
     </div>
   </form>
 </section>

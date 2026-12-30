@@ -1,25 +1,33 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Ingresar · Aplicativos Municipalidad{% endblock %}
+{% block container_class %}container--auth{% endblock %}
+
 {% block content %}
-<div class="login-wrap">
-  <div class="login-card">
-    <div class="login-brand">
-      <span class="brand-mark">MR</span>
-      <h1>Aplicativos Municipalidad</h1>
-      <p>Accedé con tu usuario municipal</p>
+<div class="auth">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img class="auth-logo" src="{% static 'img/logo.png' %}" width="72" height="72" alt="Municipalidad de Rawson">
+      <h1>Aplicativos</h1>
+      <p>Municipalidad de Rawson</p>
     </div>
     {% if form.errors %}
-    <div class="toast toast-error">Usuario o contraseña incorrectos.</div>
+    <div class="toast toast-error" role="alert">Usuario o contraseña incorrectos.</div>
     {% endif %}
     <form method="post" class="login-form">
       {% csrf_token %}
-      <label for="id_username">Usuario</label>
-      <input type="text" name="username" id="id_username" autofocus required autocomplete="username">
-      <label for="id_password">Contraseña</label>
-      <input type="password" name="password" id="id_password" required autocomplete="current-password">
+      <div class="field">
+        <label for="id_username">Usuario</label>
+        <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autofocus required autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="id_password">Contraseña</label>
+        <input type="password" name="password" id="id_password" required autocomplete="current-password">
+      </div>
       <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="btn-primary">Ingresar</button>
+      <button type="submit" class="btn btn-primary btn-lg">Ingresar</button>
     </form>
+    <p class="auth-note">Acceso exclusivo para personal municipal. Si no tenés usuario, pedile al administrador que te lo cree.</p>
   </div>
 </div>
 {% endblock %}

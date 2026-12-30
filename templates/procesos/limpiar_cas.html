@@ -1,66 +1,278 @@
 {% extends "base.html" %}
 {% block title %}{{ modulo.titulo }} · Aplicativos Municipalidad{% endblock %}
-{% block content %}
-<section class="panel form-panel">
-  <h1>{{ modulo.titulo }}</h1>
-  <p class="muted">{{ modulo.descripcion }}</p>
+{% block container_class %}{% if resultado %}container--wide{% endif %}{% endblock %}
 
-  {% if form.errors %}
-  <div class="toast toast-error">Revisá los campos marcados.</div>
+{% block content %}
+{% if resultado %}
+{# ───────────────────────────── Resultado ───────────────────────────── #}
+<header class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">
+      <a href="{% url 'procesos:inicio' %}">Inicio</a>
+      <span class="sep">/</span>
+      <a href="{% url 'procesos:limpiar_cas' %}">Limpiar CAS</a>
+      <span class="sep">/</span>
+      <span>Resultado</span>
+    </p>
+    <h1>PEE listo para importar</h1>
+    <p class="lede">Mes <strong>{{ resultado.stats.mes }}</strong> · archivo <code class="file-pill">{{ resultado.nombre }}</code></p>
+  </div>
+  <div class="result-actions">
+    <a class="btn btn-primary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=txt">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></svg>
+      Descargar PEE (.txt)
+    </a>
+    <div class="btn-row">
+      <a class="btn btn-secondary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=docx">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h5"/></svg>
+        Word
+      </a>
+      <a class="btn btn-secondary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=pdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h5"/></svg>
+        PDF
+      </a>
+    </div>
+    <a class="btn btn-ghost" href="{% url 'procesos:limpiar_cas' %}">Nuevo archivo</a>
+  </div>
+</header>
+
+{% if resultado.stats.sin_padron or not resultado.stats.con_liquidacion or resultado.stats.no_match %}
+<div class="callouts">
+  {% if resultado.stats.sin_padron %}
+  <div class="callout callout-warn" role="status">
+    <span class="callout-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    </span>
+    <div class="callout-body">
+      <p class="callout-title">El PEE se generó sin padrón de personal</p>
+      <p class="callout-text">CBU, CUIL, sexo, edad y antigüedad quedaron vacíos.{% if resultado.stats.con_liquidacion %} Subí el padrón (<code>Union todo YYMM.xlsx</code>) para completar los datos personales; los importes ya salieron de la liquidación.{% else %} Subí el padrón (<code>Union todo YYMM.xlsx</code>) y la liquidación (<code>CAS YYMM.xlsx</code>) para completar el archivo antes de importarlo.{% endif %}</p>
+    </div>
+    <a class="btn btn-secondary btn-sm callout-action" href="{% url 'procesos:limpiar_cas' %}">Cargar padrón</a>
+  </div>
   {% endif %}
 
-  <form method="post" enctype="multipart/form-data" class="stack">
+  {% if not resultado.stats.sin_padron and not resultado.stats.con_liquidacion %}
+  <div class="callout callout-info" role="status">
+    <span class="callout-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+    </span>
+    <div class="callout-body">
+      <p class="callout-title">Los importes salen del crudo</p>
+      <p class="callout-text">No cargaste la liquidación mensual, así que el Sueldo Neto y la Asignación Familiar se tomaron del NETO A PAGAR del reporte. Para que coincidan con el PEE oficial, subí el <code>CAS YYMM.xlsx</code> (NETO DE COBRO).</p>
+    </div>
+    <a class="btn btn-secondary btn-sm callout-action" href="{% url 'procesos:limpiar_cas' %}">Cargar liquidación</a>
+  </div>
+  {% endif %}
+
+  {% if resultado.stats.no_match %}
+  <div class="callout callout-warn" role="status">
+    <span class="callout-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    </span>
+    <div class="callout-body">
+      <p class="callout-title">{{ resultado.stats.no_match }} legajo{{ resultado.stats.no_match|pluralize:"s" }} sin padrón</p>
+      <p class="callout-text">Esas líneas del crudo no están en el padrón cargado y quedaron fuera del PEE. Se registraron en el log de no coincidencias para revisarlas.</p>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="stats" aria-label="Resumen del procesamiento">
+  {% for t in resultado.tiles %}
+  <div class="stat{% if t.tone %} is-{{ t.tone }}{% endif %}">
+    <span class="stat-label">{{ t.label }}</span>
+    <span class="stat-value{% if t.small %} stat-value--sm{% endif %}">{{ t.value }}</span>
+    {% if t.note %}<span class="stat-note">{{ t.note }}</span>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<section aria-labelledby="comparacion-titulo">
+  <div class="section-head">
+    <h2 id="comparacion-titulo">Comparación</h2>
+    <p>El crudo original y el PEE que se genera. Cada panel se desplaza por separado.</p>
+  </div>
+
+  <div class="compare">
+    <article class="pane">
+      <header class="pane-head">
+        <div>
+          <h3 class="pane-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
+            Crudo recibido
+          </h3>
+          <p class="pane-sub">{{ resultado.stats.crudo_lineas_fmt }} líneas visibles · encabezados y páginas incluidos</p>
+        </div>
+        <span class="pane-badge">Original</span>
+      </header>
+      <div class="pane-body">
+        <div class="pane-scroll" tabindex="0" role="region" aria-label="Crudo recibido, desplazable">
+          <pre class="pane-pre" id="crudo-pre">{{ resultado.crudo_visible }}</pre>
+        </div>
+      </div>
+      <footer class="pane-foot">
+        <span class="pane-hint">Los códigos de impresión se ocultan solo para leer el listado.</span>
+        <button type="button" class="btn btn-ghost btn-sm copy-btn" data-copy="crudo-pre">Copiar</button>
+      </footer>
+    </article>
+
+    <article class="pane pane--pee">
+      <header class="pane-head">
+        <div>
+          <h3 class="pane-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg>
+            PEE normalizado
+          </h3>
+          <p class="pane-sub">{{ resultado.stats.pee_lineas_fmt }} líneas × 160 columnas · ordenado por apellido</p>
+        </div>
+        <span class="pane-badge">160 col</span>
+      </header>
+      <div class="pane-body">
+        <div class="pane-scroll" tabindex="0" role="region" aria-label="PEE normalizado, desplazá horizontalmente para ver las 160 columnas">
+          <pre class="pane-pre" id="pee-pre">{{ resultado.limpio }}</pre>
+        </div>
+      </div>
+      <footer class="pane-foot">
+        <span class="pane-hint">Deslizá horizontalmente para ver las 160 columnas.</span>
+        <button type="button" class="btn btn-ghost btn-sm copy-btn" data-copy="pee-pre">Copiar</button>
+      </footer>
+    </article>
+  </div>
+</section>
+
+{% else %}
+{# ───────────────────────────── Formulario ───────────────────────────── #}
+<header class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">
+      <a href="{% url 'procesos:inicio' %}">Inicio</a>
+      <span class="sep">/</span>
+      <span>CAS</span>
+    </p>
+    <h1>Limpiar crudo</h1>
+    <p class="lede">Convertí el reporte impreso de la CAS en el PEE de 160 columnas. El cruce con el padrón y la liquidación del mes completa CBU, CUIL y los importes finales.</p>
+  </div>
+  {% if hay_resultado %}
+  <div class="page-head-actions">
+    <a class="btn btn-secondary" href="{% url 'procesos:limpiar_cas_resultado' %}">
+      Ver último resultado
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+    </a>
+  </div>
+  {% endif %}
+</header>
+
+<div class="workbench">
+  <form class="panel form-card" method="post" enctype="multipart/form-data" aria-label="Generar PEE desde el crudo">
     {% csrf_token %}
-    {% for field in form %}
-    <div class="field">
-      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-      {{ field }}
-      {% if field.help_text %}<p class="hint">{{ field.help_text }}</p>{% endif %}
-      {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
-    </div>
+    {% if form.errors %}
+    <div class="toast toast-error" role="alert">Revisá los campos marcados.</div>
+    {% endif %}
+    {% for error in form.non_field_errors %}
+    <div class="toast toast-error" role="alert">{{ error }}</div>
     {% endfor %}
-    <button type="submit" class="btn-primary">Limpiar y comparar</button>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">1</span>
+          <div class="step-title">
+            <label for="{{ form.crudo.id_for_label }}">{{ form.crudo.label }}</label>
+            <p class="step-desc">{{ form.crudo.help_text }}</p>
+          </div>
+          <span class="step-tag step-tag-req">Obligatorio</span>
+        </div>
+        <div class="upload" data-upload>
+          {{ form.crudo }}
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+          </span>
+          <span class="upload-copy">
+            <span class="upload-cta" data-upload-cta>Arrastrá el archivo o hacé clic para elegirlo</span>
+            <span class="upload-sub">Listado TXT de la CAS · el original no se modifica</span>
+          </span>
+          <span class="upload-file" data-upload-file hidden></span>
+        </div>
+        {% for error in form.crudo.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <div class="step-title">
+            <label for="{{ form.padron.id_for_label }}">{{ form.padron.label }}</label>
+            <p class="step-desc">{{ form.padron.help_text }}</p>
+          </div>
+          <span class="step-tag">Opcional</span>
+        </div>
+        <div class="upload" data-upload>
+          {{ form.padron }}
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16a2.8 2.8 0 0 1 5 0"/><path d="M14 10h4M14 14h3"/></svg>
+          </span>
+          <span class="upload-copy">
+            <span class="upload-cta" data-upload-cta>Arrastrá el archivo o hacé clic para elegirlo</span>
+            <span class="upload-sub">Excel XLSX · Union todo o PLANILLA PERSONAL</span>
+          </span>
+          <span class="upload-file" data-upload-file hidden></span>
+        </div>
+        {% for error in form.padron.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">3</span>
+          <div class="step-title">
+            <label for="{{ form.liquidacion.id_for_label }}">{{ form.liquidacion.label }}</label>
+            <p class="step-desc">{{ form.liquidacion.help_text }}</p>
+          </div>
+          <span class="step-tag">Opcional</span>
+        </div>
+        <div class="upload" data-upload>
+          {{ form.liquidacion }}
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01"/></svg>
+          </span>
+          <span class="upload-copy">
+            <span class="upload-cta" data-upload-cta>Arrastrá el archivo o hacé clic para elegirlo</span>
+            <span class="upload-sub">Excel XLSX · CAS YYMM con NETO DE COBRO</span>
+          </span>
+          <span class="upload-file" data-upload-file hidden></span>
+        </div>
+        {% for error in form.liquidacion.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+    </div>
+
+    <div class="form-foot">
+      <button type="submit" class="btn btn-primary btn-lg">
+        Generar PEE
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+      </button>
+      <p class="form-note">El procesamiento es inmediato. Los archivos quedan solo en el servidor municipal.</p>
+    </div>
   </form>
-</section>
 
-{% if resultado %}
-<section class="panel">
-  <div class="row between">
-    <h2>Comparación: crudo ↔ normalizado</h2>
-    <div class="row" style="gap: 8px">
-      <a class="btn-secondary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=txt">Descargar TXT</a>
-      <a class="btn-secondary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=docx">Descargar Word</a>
-      <a class="btn-secondary" href="{% url 'procesos:limpiar_cas_exportar' %}?formato=pdf">Descargar PDF</a>
-    </div>
-  </div>
-  <p class="muted">
-    Mes: <strong>{{ resultado.stats.mes }}</strong> ·
-    <strong>{{ resultado.stats.registros }}</strong> registros ·
-    {{ resultado.stats.paginas }} página(s) del crudo ·
-    {% if resultado.stats.sin_padron %}⚠️ sin padrón (CBU/CUIL/edad vacíos){% else %}padrón: {{ resultado.stats.padron_registros }} personas{% endif %}
-    {% if resultado.stats.no_match %} · <strong>{{ resultado.stats.no_match }}</strong> legajos sin padrón{% endif %} ·
-    archivo: <code>{{ resultado.nombre }}</code>
-  </p>
-  <div class="compare-grid">
-    <div>
-      <h3>Crudo recibido ({{ resultado.stats.lineas_crudas }} líneas)</h3>
-      <pre class="compare-pre">{{ resultado.crudo_visible }}</pre>
-    </div>
-    <div>
-      <h3>Normalizado PEE ({{ resultado.stats.registros }} líneas de 160 columnas)</h3>
-      <pre class="compare-pre">{{ resultado.limpio }}</pre>
-    </div>
-  </div>
-</section>
-
-<style>
-  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 860px) { .compare-grid { grid-template-columns: 1fr; } }
-  .compare-pre { max-height: 70vh; overflow: auto; background: var(--surface2, #f4f4f5);
-                 border: 1px solid var(--border, #d8d8dc); padding: 12px; font-size: 12px;
-                 line-height: 1.35; white-space: pre; }
-  .row { display: flex; align-items: center; }
-  .row.between { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-</style>
+  <aside class="aside" aria-label="Ayuda">
+    <section class="aside-card">
+      <h2>Qué obtenés</h2>
+      <ul class="aside-list">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg><span>PEE de 160 columnas, una línea por persona.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg><span>CBU, CUIL, sexo, edad y antigüedad desde el padrón.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg><span>Neto de cobro y asignación familiar desde la liquidación.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg><span>Descarga en TXT, Word o PDF y copia al portapapeles.</span></li>
+      </ul>
+      <p class="aside-note">Sin padrón el PEE se genera igual, pero los datos personales quedan vacíos. El crudo es siempre obligatorio.</p>
+    </section>
+    <section class="aside-card">
+      <h2>Archivos del mes</h2>
+      <ul class="aside-files">
+        <li><code>Archivo para cas.txt</code><span>Crudo · obligatorio</span></li>
+        <li><code>Union todo YYMM.xlsx</code><span>Padrón · opcional</span></li>
+        <li><code>CAS YYMM.xlsx</code><span>Liquidación · opcional</span></li>
+      </ul>
+    </section>
+  </aside>
+</div>
 {% endif %}
 {% endblock %}

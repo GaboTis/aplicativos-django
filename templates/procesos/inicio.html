@@ -1,15 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Inicio · Aplicativos Municipalidad{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Aplicativos Municipalidad de Rawson</h1>
-  <p>Generación de archivos de intercambio para liquidación de haberes.</p>
-</section>
+<header class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">Panel de trabajo</p>
+    <h1>Aplicativos de liquidación</h1>
+    <p class="lede">Procesos internos para armar los archivos de intercambio de haberes y descuentos de la Municipalidad de Rawson.</p>
+  </div>
+</header>
 
-<section class="cards">
+<section class="cards" aria-label="Módulos disponibles">
   {% for m in modulos %}
   <a class="card" href="{% url m.view %}">
-    <span class="card-icon">{{ m.titulo|slice:":1" }}</span>
+    <span class="card-icon" aria-hidden="true">
+      {% if m.clave == '931' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h5"/></svg>
+      {% elif m.clave == 'cas' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V19"/><circle cx="9.5" cy="7" r="3"/><path d="M21 19v-1.5a4 4 0 0 0-3-3.87"/><path d="M16 4.13a3 3 0 0 1 0 5.74"/></svg>
+      {% elif m.clave == 'limpiar_cas' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="m6 14 8-8 4 4-8 8H6z"/><path d="m12 8 4 4"/><path d="M18 5v3M16.5 6.5h3"/></svg>
+      {% elif m.clave == 'cas2' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M19 5 5 19"/></svg>
+      {% elif m.clave == 'obra_social' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7-4.4-7-9.8A4 4 0 0 1 12 8.1a4 4 0 0 1 7 2.6c0 5.4-7 9.8-7 9.8z"/></svg>
+      {% elif m.clave == 'usuarios' %}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      {% else %}
+      {{ m.titulo|slice:":1" }}
+      {% endif %}
+    </span>
+    <span class="card-arrow" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+    </span>
     <h2>{{ m.titulo }}</h2>
     <p>{{ m.descripcion }}</p>
   </a>
@@ -19,21 +41,28 @@
 </section>
 
 {% if registros %}
-<section class="panel">
-  <h2>Actividad reciente</h2>
-  <table class="table">
-    <thead><tr><th>Módulo</th><th>Archivo</th><th>Líneas</th><th>Fecha</th></tr></thead>
-    <tbody>
-      {% for r in registros %}
-      <tr>
-        <td>{{ r.modulo }}</td>
-        <td>{{ r.archivo }}</td>
-        <td>{{ r.lineas }}</td>
-        <td>{{ r.creado|date:"d/m/Y H:i" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<section class="panel" aria-labelledby="actividad-titulo">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Historial</p>
+      <h2 id="actividad-titulo">Actividad reciente</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Módulo</th><th>Archivo</th><th>Líneas</th><th>Fecha</th></tr></thead>
+      <tbody>
+        {% for r in registros %}
+        <tr>
+          <td>{% if r.modulo == 'limpiar_cas' %}Limpiar CAS{% elif r.modulo == 'cas' %}CAS{% elif r.modulo == '931' %}AFIP 931{% elif r.modulo == 'cas2' %}Descuentos{% elif r.modulo == 'obra_social' %}Obra Social{% else %}{{ r.modulo }}{% endif %}</td>
+          <td>{{ r.archivo }}</td>
+          <td style="font-variant-numeric: tabular-nums">{{ r.lineas }}</td>
+          <td>{{ r.creado|date:"d/m/Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

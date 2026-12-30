@@ -17,14 +17,27 @@ class FormCAS2(forms.Form):
 
 
 class FormLimpiarCas(forms.Form):
-    crudo = forms.FileField(label="Reporte impreso de la CAS (crudo)",
-                            help_text="El listado con páginas y encabezados; se limpia y queda la nómina.")
-    padron = forms.FileField(label="Padrón de personal (Excel, opcional)", required=False,
-                             help_text="Union todo YYMM.xlsx o PLANILLA PERSONAL: aporta CBU, "
-                                       "CUIL, sexo, edad y antigüedad para el PEE.")
-    liquidacion = forms.FileField(label="Liquidación mensual (Excel, opcional)", required=False,
-                                  help_text="CAS YYMM.xlsx con NETO DE COBRO y ASIG FAM: los "
-                                            "importes finales del PEE salen de acá.")
+    crudo = forms.FileField(
+        label="Reporte impreso de la CAS (crudo)",
+        help_text="El listado con páginas y encabezados; se limpia y queda la nómina.",
+        widget=forms.FileInput(attrs={"accept": ".txt,text/plain"}),
+    )
+    padron = forms.FileField(
+        label="Padrón de personal", required=False,
+        help_text="Union todo YYMM.xlsx o PLANILLA PERSONAL: aporta CBU, CUIL, sexo, "
+                  "edad y antigüedad para el PEE.",
+        widget=forms.FileInput(attrs={
+            "accept": ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+    )
+    liquidacion = forms.FileField(
+        label="Liquidación mensual", required=False,
+        help_text="CAS YYMM.xlsx con NETO DE COBRO y ASIG FAM: los importes finales "
+                  "del PEE salen de acá.",
+        widget=forms.FileInput(attrs={
+            "accept": ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+    )
 
 
 class FormObraSocial(forms.Form):

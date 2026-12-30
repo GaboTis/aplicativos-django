@@ -1,12 +1,21 @@
 {% extends "base.html" %}
 {% block title %}{{ modulo.titulo }} · Aplicativos Municipalidad{% endblock %}
 {% block content %}
-<section class="panel form-panel">
-  <h1>{{ modulo.titulo }}</h1>
-  <p class="muted">{{ modulo.descripcion }}</p>
+<header class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow">
+      <a href="{% url 'procesos:inicio' %}">Inicio</a>
+      <span class="sep">/</span>
+      <span>{{ modulo.titulo }}</span>
+    </p>
+    <h1>{{ modulo.titulo }}</h1>
+    <p class="lede">{{ modulo.descripcion }}</p>
+  </div>
+</header>
 
+<section class="panel form-panel">
   {% if form.errors %}
-  <div class="toast toast-error">Revisá los campos marcados.</div>
+  <div class="toast toast-error" role="alert">Revisá los campos marcados.</div>
   {% endif %}
 
   <form method="post" enctype="multipart/form-data" class="stack">
@@ -19,7 +28,9 @@
       {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
     </div>
     {% endfor %}
-    <button type="submit" class="btn-primary">Procesar y descargar</button>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-lg">Procesar y descargar</button>
+    </div>
   </form>
 </section>
 {% endblock %}

@@ -17,14 +17,15 @@ services:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY-requerido}
       DEBUG: "false"
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
-      # SQL Server (módulo CAS) — el host Coolify debe alcanzarlo
+      # SQL Server 2022 (módulo CAS) — ver docs/SQL_SERVIDOR_2022.md
       DB_HOST: ${DB_HOST:-10.10.0.6}
       DB_PORT: ${DB_PORT:-1433}
       DB_NAME: ${DB_NAME:-liquidacion}
-      DB_USER: ${DB_USER:-sa}
+      DB_USER: ${DB_USER:-aplicativos_ro}
       DB_PASSWORD: ${DB_PASSWORD:-}
-      DB_ENCRYPT: ${DB_ENCRYPT:-no}
+      DB_ENCRYPT: ${DB_ENCRYPT:-yes}
       DB_DRIVER: ${DB_DRIVER:-ODBC Driver 18 for SQL Server}
+      DB_TIMEOUT: ${DB_TIMEOUT:-6}
       # Admin inicial (solo si la base está vacía)
       ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from django.conf import settings
@@ -11,6 +12,8 @@ from apps.cuentas.roles import usuario_tiene_modulo
 from .forms import Form931, FormCAS, FormCAS2, FormLimpiarCas, FormObraSocial
 from .models import RegistroProceso
 from .services import cas, cas2, form931, limpiar_cas, mssql, obra_social, padron
+
+logger = logging.getLogger(__name__)
 
 MODULOS = {
     "931": {"titulo": "AFIP 931", "descripcion": "Formulario 931 (sueldos + aguinaldo)", "view": "procesos:afip"},
@@ -111,6 +114,55 @@ def cas_view(request):
     return render(request, "procesos/modulo.html", {"form": form, "modulo": MODULOS["cas"]})
 
 
+def _miles(n) -> str:
+    """1234 → '1.234' (formato argentino para las tarjetas de resumen)."""
+    try:
+        return f"{int(n):,}".replace(",", ".")
+    except (TypeError, ValueError):
+        return str(n)
+
+
+def _tiles(stats: dict) -> list[dict]:
+    """Tarjetas de resumen que se muestran arriba de la comparación."""
+    tiles = [
+        {"label": "Mes", "value": stats.get("mes", "—"), "note": "del reporte", "small": True,
+         "tone": "warn" if stats.get("mes") == "sin detectar" else ""},
+        {"label": "Registros", "value": _miles(stats.get("registros", 0)),
+         "note": "líneas de nómina"},
+        {"label": "PEE", "value": _miles(stats.get("pee_lineas", stats.get("registros", 0))),
+         "note": "líneas × 160 columnas"},
+        {"label": "Páginas", "value": _miles(stats.get("paginas", 0)), "note": "del crudo"},
+    ]
+    if stats.get("sin_padron"):
+        tiles.append({"label": "Padrón", "value": "—", "note": "no cargado", "tone": "warn"})
+        return tiles
+    note, faltantes = "personas", []
+    if stats.get("sin_cuil"):
+        faltantes.append(f"{stats['sin_cuil']} sin CUIL")
+    if stats.get("sin_cbu"):
+        faltantes.append(f"{stats['sin_cbu']} sin CBU")
+    if faltantes:
+        note = "personas · " + " · ".join(faltantes)
+    tone = "warn" if faltantes else ""
+    if stats.get("no_match"):
+        note += f" · {_miles(stats['no_match'])} fuera del PEE"
+        tone = "warn"
+    tiles.append({"label": "Padrón", "value": _miles(stats.get("padron_registros", 0)),
+                  "note": note, "tone": tone})
+    if stats.get("liquidacion_registros"):
+        tiles.append({"label": "Liquidación", "value": _miles(stats["liquidacion_registros"]),
+                      "note": "NETO DE COBRO"})
+    return tiles
+
+
+def _render_limpiar_form(request, form):
+    return render(request, "procesos/limpiar_cas.html", {
+        "form": form,
+        "modulo": MODULOS["limpiar_cas"],
+        "hay_resultado": bool(request.session.get("limpiar_cas")),
+    })
+
+
 @modulo_requerido("limpiar_cas")
 def limpiar_cas_view(request):
     if request.method == "POST":
@@ -121,27 +173,41 @@ def limpiar_cas_view(request):
             if not nomina:
                 messages.error(request, "No se encontraron registros de nómina en el archivo "
                                        "(¿es el reporte impreso de la CAS?).")
-                return render(request, "procesos/limpiar_cas.html",
-                              {"form": form, "modulo": MODULOS["limpiar_cas"]})
+                return _render_limpiar_form(request, form)
             nomina_texto = nomina.decode("utf-8")
+            crudo_texto = limpiar_cas.crudo_visible(raw)
+
             archivo_liquidacion = request.FILES.get("liquidacion")
             liquidacion = {}
             if archivo_liquidacion:
-                liquidacion, stats_liq = padron.leer_liquidacion(archivo_liquidacion.read())
+                try:
+                    liquidacion, stats_liq = padron.leer_liquidacion(archivo_liquidacion.read())
+                except Exception as exc:  # xlsx ilegible o corrupto
+                    logger.warning("limpiar_cas: liquidación ilegible: %s", exc)
+                    liquidacion, stats_liq = {}, {"error": "el archivo no es un Excel válido"}
                 if not liquidacion:
-                    messages.error(request, "No se pudo leer la liquidación: "
-                                           f"{stats_liq.get('error', 'sin registros')}.")
-                    return render(request, "procesos/limpiar_cas.html",
-                                  {"form": form, "modulo": MODULOS["limpiar_cas"]})
-                stats.update({"liquidacion_registros": len(liquidacion)})
+                    messages.error(
+                        request,
+                        "No se pudo leer la liquidación: "
+                        f"{stats_liq.get('error', 'sin registros')}. "
+                        "Usá el CAS YYMM.xlsx con LEGAJO y NETO DE COBRO.")
+                    return _render_limpiar_form(request, form)
+                stats["liquidacion_registros"] = len(liquidacion)
+
             archivo_padron = request.FILES.get("padron")
             if archivo_padron:
-                records, stats_padron = padron.leer_padron(archivo_padron.read())
+                try:
+                    records, stats_padron = padron.leer_padron(archivo_padron.read())
+                except Exception as exc:  # xlsx ilegible o corrupto
+                    logger.warning("limpiar_cas: padrón ilegible: %s", exc)
+                    records, stats_padron = [], {"error": "el archivo no es un Excel válido"}
                 if not records:
-                    messages.error(request, "No se pudo leer el padrón: "
-                                           f"{stats_padron.get('error', 'sin registros')}.")
-                    return render(request, "procesos/limpiar_cas.html",
-                                  {"form": form, "modulo": MODULOS["limpiar_cas"]})
+                    messages.error(
+                        request,
+                        "No se pudo leer el padrón: "
+                        f"{stats_padron.get('error', 'sin registros')}. "
+                        "Usá el Union todo o la PLANILLA PERSONAL en XLSX.")
+                    return _render_limpiar_form(request, form)
                 content, filename, no_match = limpiar_cas.generar_pee(
                     nomina_texto, records, liquidacion or None)
                 if no_match:
@@ -155,20 +221,23 @@ def limpiar_cas_view(request):
                 content = limpiar_cas.generar_pee_sin_padron(nomina_texto, liquidacion or None)
                 filename = cas.output_filename()
                 stats.update({"sin_padron": True, "no_match": 0})
+
+            stats["pee_lineas"] = content.count(b"\r\n")
+            stats["crudo_lineas"] = len([l for l in crudo_texto.split("\n") if l.strip()])
+            stats["con_liquidacion"] = bool(liquidacion)
+
             # El resultado se guarda en disco (puede ser grande); en la sesión solo un token.
             token = uuid.uuid4().hex
             destino = settings.TMP_DIR / "limpiar_cas"
             destino.mkdir(parents=True, exist_ok=True)
             (destino / f"{token}.txt").write_bytes(content)
-            (destino / f"{token}.crudo").write_text(limpiar_cas.crudo_visible(raw),
-                                                    encoding="utf-8")
+            (destino / f"{token}.crudo").write_text(crudo_texto, encoding="utf-8")
             request.session["limpiar_cas"] = {
                 "token": token,
                 "nombre": filename,
                 "stats": stats,
             }
-            mensaje = (f"Archivo normalizado (PEE): {stats['registros']} registros · "
-                       f"mes: {stats['mes']}.")
+            mensaje = f"PEE generado: {_miles(stats['pee_lineas'])} líneas · mes: {stats['mes']}."
             if stats.get("sin_padron"):
                 mensaje += " Sin padrón: CBU/CUIL/edad quedaron vacíos."
             elif stats.get("no_match"):
@@ -177,7 +246,7 @@ def limpiar_cas_view(request):
             return redirect("procesos:limpiar_cas_resultado")
     else:
         form = FormLimpiarCas()
-    return render(request, "procesos/limpiar_cas.html", {"form": form, "modulo": MODULOS["limpiar_cas"]})
+    return _render_limpiar_form(request, form)
 
 
 def _resultado_de_sesion(request):
@@ -190,12 +259,21 @@ def _resultado_de_sesion(request):
     crudo_path = destino / f"{datos['token']}.crudo"
     if not contenido_path.exists():
         return None
+    stats = datos["stats"]
+    limpio = contenido_path.read_text(encoding="utf-8")
+    crudo = crudo_path.read_text(encoding="utf-8") if crudo_path.exists() else ""
+    stats.setdefault("pee_lineas", limpio.count("\r\n") or len([l for l in limpio.split("\n") if l]))
+    stats.setdefault("crudo_lineas", len([l for l in crudo.split("\n") if l.strip()]))
+    stats.setdefault("con_liquidacion", bool(stats.get("liquidacion_registros")))
+    stats["pee_lineas_fmt"] = _miles(stats["pee_lineas"])
+    stats["crudo_lineas_fmt"] = _miles(stats["crudo_lineas"])
     return {
-        "stats": datos["stats"],
+        "stats": stats,
         "nombre": datos["nombre"],
         "token": datos["token"],
-        "crudo_visible": crudo_path.read_text(encoding="utf-8"),
-        "limpio": contenido_path.read_text(encoding="utf-8"),
+        "crudo_visible": crudo,
+        "limpio": limpio,
+        "tiles": _tiles(stats),
     }
 
 
@@ -207,7 +285,6 @@ def limpiar_cas_resultado(request):
         return redirect("procesos:limpiar_cas")
     return render(request, "procesos/limpiar_cas.html", {
         "modulo": MODULOS["limpiar_cas"],
-        "form": FormLimpiarCas(),
         "resultado": resultado,
     })
 

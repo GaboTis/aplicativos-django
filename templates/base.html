@@ -4,41 +4,55 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1b255f">
   <title>{% block title %}Aplicativos Municipalidad{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+  <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/favicon-180.png' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
   {% if user.is_authenticated %}
   <header class="topbar">
-    <a class="brand" href="{% url 'procesos:inicio' %}">
-      <span class="brand-mark">MR</span>
-      <span class="brand-name">Aplicativos</span>
-    </a>
-    <nav class="nav">
-      <a href="{% url 'procesos:inicio' %}" class="nav-link {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}">Inicio</a>
-      {% if '931' in modulos_clave %}<a href="{% url 'procesos:afip' %}" class="nav-link {% if request.resolver_match.url_name == 'afip' %}active{% endif %}">931</a>{% endif %}
-      {% if 'cas' in modulos_clave %}<a href="{% url 'procesos:cas' %}" class="nav-link {% if request.resolver_match.url_name == 'cas' %}active{% endif %}">CAS</a>{% endif %}
-      {% if 'limpiar_cas' in modulos_clave %}<a href="{% url 'procesos:limpiar_cas' %}" class="nav-link {% if request.resolver_match.url_name == 'limpiar_cas' %}active{% endif %}">Limpiar CAS</a>{% endif %}
-      {% if 'cas2' in modulos_clave %}<a href="{% url 'procesos:cas2' %}" class="nav-link {% if request.resolver_match.url_name == 'cas2' %}active{% endif %}">Descuentos</a>{% endif %}
-      {% if 'obra_social' in modulos_clave %}<a href="{% url 'procesos:obra_social' %}" class="nav-link {% if request.resolver_match.url_name == 'obra_social' %}active{% endif %}">Obra Social</a>{% endif %}
-      {% if 'usuarios' in modulos_clave %}<a href="{% url 'cuentas:usuarios' %}" class="nav-link {% if request.resolver_match.url_name == 'usuarios' %}active{% endif %}">Usuarios</a>{% endif %}
-    </nav>
-    <div class="userbox">
-      <span class="username">{{ user.get_full_name|default:user.username }}</span>
-      <form method="post" action="{% url 'cuentas:logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="btn-ghost">Salir</button>
-      </form>
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'procesos:inicio' %}" aria-label="Aplicativos Municipalidad de Rawson — Inicio">
+        <img class="brand-logo" src="{% static 'img/logo.png' %}" width="38" height="38" alt="">
+        <span class="brand-text">
+          <span class="brand-name">Aplicativos</span>
+          <span class="brand-sub">Municipalidad de Rawson</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="Módulos">
+        <a href="{% url 'procesos:inicio' %}" class="nav-link {% if request.resolver_match.url_name == 'inicio' %}active{% endif %}"{% if request.resolver_match.url_name == 'inicio' %} aria-current="page"{% endif %}>Inicio</a>
+        {% if '931' in modulos_clave %}<a href="{% url 'procesos:afip' %}" class="nav-link {% if request.resolver_match.url_name == 'afip' %}active{% endif %}"{% if request.resolver_match.url_name == 'afip' %} aria-current="page"{% endif %}>931</a>{% endif %}
+        {% if 'cas' in modulos_clave %}<a href="{% url 'procesos:cas' %}" class="nav-link {% if request.resolver_match.url_name == 'cas' %}active{% endif %}"{% if request.resolver_match.url_name == 'cas' %} aria-current="page"{% endif %}>CAS</a>{% endif %}
+        {% if 'limpiar_cas' in modulos_clave %}<a href="{% url 'procesos:limpiar_cas' %}" class="nav-link {% if request.resolver_match.url_name == 'limpiar_cas' or request.resolver_match.url_name == 'limpiar_cas_resultado' %}active{% endif %}"{% if request.resolver_match.url_name == 'limpiar_cas' or request.resolver_match.url_name == 'limpiar_cas_resultado' %} aria-current="page"{% endif %}>Limpiar CAS</a>{% endif %}
+        {% if 'cas2' in modulos_clave %}<a href="{% url 'procesos:cas2' %}" class="nav-link {% if request.resolver_match.url_name == 'cas2' %}active{% endif %}"{% if request.resolver_match.url_name == 'cas2' %} aria-current="page"{% endif %}>Descuentos</a>{% endif %}
+        {% if 'obra_social' in modulos_clave %}<a href="{% url 'procesos:obra_social' %}" class="nav-link {% if request.resolver_match.url_name == 'obra_social' %}active{% endif %}"{% if request.resolver_match.url_name == 'obra_social' %} aria-current="page"{% endif %}>Obra Social</a>{% endif %}
+        {% if 'usuarios' in modulos_clave %}<a href="{% url 'cuentas:usuarios' %}" class="nav-link {% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'usuario_crear' or request.resolver_match.url_name == 'usuario_editar' %}active{% endif %}"{% if request.resolver_match.url_name == 'usuarios' or request.resolver_match.url_name == 'usuario_crear' or request.resolver_match.url_name == 'usuario_editar' %} aria-current="page"{% endif %}>Usuarios</a>{% endif %}
+      </nav>
+      <div class="userbox">
+        <span class="user-avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
+        <span class="username" title="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username }}</span>
+        <form method="post" action="{% url 'cuentas:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm">Salir</button>
+        </form>
+      </div>
     </div>
   </header>
   {% endif %}
 
-  <main class="container">
+  <main class="container {% block container_class %}{% endblock %}" id="contenido">
     {% if messages %}
-    <div class="toasts">
+    <div class="toasts" aria-live="polite">
       {% for message in messages %}
-      <div class="toast toast-{{ message.tags|default:'info' }}" data-autodismiss>{{ message }}</div>
+      <div class="toast toast-{{ message.tags|default:'info' }}" data-autodismiss role="status">
+        <span class="toast-text">{{ message }}</span>
+        <button type="button" class="toast-close" data-dismiss aria-label="Cerrar aviso">&times;</button>
+      </div>
       {% endfor %}
     </div>
     {% endif %}
@@ -46,7 +60,13 @@
   </main>
 
   <footer class="footer">
-    Municipalidad de Rawson &copy; <span id="year"></span>
+    <div class="footer-inner">
+      <span>Municipalidad de Rawson</span>
+      <span class="footer-sep">·</span>
+      <span>Aplicativos internos</span>
+      <span class="footer-sep">·</span>
+      <span>&copy; <span id="year"></span></span>
+    </div>
   </footer>
   <script src="{% static 'js/app.js' %}"></script>
 </body>

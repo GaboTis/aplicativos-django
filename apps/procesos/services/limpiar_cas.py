@@ -11,7 +11,8 @@ from pathlib import Path
 
 from .cas import NOMINA_RE
 
-ESC_RE = re.compile(r"\x1b.")
+ESC_C_RE = re.compile(r"\x1bC.")   # ESC C + largo de página (un byte de parámetro)
+ESC_RE = re.compile(r"\x1b.")      # resto de secuencias de impresión de 2 bytes
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x0c\x0e-\x1f]")
 MES_RE = re.compile(r"CORRESPONDIENTE A:\s*([A-ZÁÉÍÓÚÑÜ]+)\s*(\d{4})")
 ENCABEZADO_RE = re.compile(r"MUNICIPALIDAD DE LA CIUDAD DE RAWSON")
@@ -27,9 +28,16 @@ def decodificar(raw: bytes) -> str:
     return raw.decode("latin-1", errors="replace")
 
 
+def _sin_controles(texto: str) -> str:
+    """Quita secuencias de impresión (ESC/P) y caracteres de control."""
+    texto = ESC_C_RE.sub("", texto)
+    texto = ESC_RE.sub("", texto)
+    return CONTROL_RE.sub("", texto)
+
+
 def limpiar(raw: bytes) -> tuple[bytes, str, dict]:
     """Devuelve (contenido_limpio, nombre_archivo, estadísticas)."""
-    texto = CONTROL_RE.sub("", ESC_RE.sub("", decodificar(raw)))
+    texto = _sin_controles(decodificar(raw))
 
     mes = ""
     m = MES_RE.search(texto)
@@ -70,9 +78,17 @@ def output_filename(mes: str = "") -> str:
 
 
 def crudo_visible(raw: bytes) -> str:
-    """Texto del crudo listo para previsualizar (controles marcados, sin romper el layout)."""
-    texto = decodificar(raw)
-    return texto.replace("\x1b", "¶").replace("\x0c", "␌\n")
+    """Vista legible del crudo para mostrarlo en pantalla.
+
+    Quita las secuencias de impresión (ESC) y los caracteres de control, y usa
+    los saltos de página como separación entre páginas. El archivo original no
+    se modifica: esto es solo la previsualización.
+    """
+    texto = decodificar(raw).replace("\r\n", "\n").replace("\r", "\n")
+    texto = _sin_controles(texto)
+    lineas = [linea.rstrip() for linea in texto.split("\n")]
+    lineas = [linea for linea in lineas if linea.strip()]
+    return "\n".join(lineas) + ("\n" if lineas else "")
 
 
 def exportar(content: bytes, formato: str, titulo: str = "") -> bytes:

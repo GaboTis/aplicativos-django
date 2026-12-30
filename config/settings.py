@@ -116,10 +116,11 @@ MSSQL = {
     "server": os.getenv("DB_HOST", "10.10.0.6"),
     "port": os.getenv("DB_PORT", "1433"),
     "database": os.getenv("DB_NAME", "liquidacion"),
-    "user": os.getenv("DB_USER", "sa"),
+    "user": os.getenv("DB_USER", "aplicativos_ro"),
     "password": os.getenv("DB_PASSWORD", ""),
-    # Encrypt=no: SQL Server antiguo (TLS 1.0) — ODBC 18 exige TLS 1.2 con Encrypt=yes
-    "encrypt": os.getenv("DB_ENCRYPT", "no"),
+    # SQL Server 2022: TLS 1.2 disponible → Encrypt=yes (con TrustServerCertificate=yes).
+    # Para el servidor viejo (TLS 1.0) poner DB_ENCRYPT=no en el entorno.
+    "encrypt": os.getenv("DB_ENCRYPT", "yes"),
     # Timeout corto de login: si la red no llega, el pedido web falla en segundos
     "timeout": os.getenv("DB_TIMEOUT", "6"),
 }

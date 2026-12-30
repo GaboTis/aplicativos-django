@@ -53,14 +53,24 @@ class LimpiarCasCrudoTests(SimpleTestCase):
         self.assertEqual(stats["registros"], 4)
         self.assertEqual(stats["paginas"], 2)
         self.assertEqual(stats["mes"], "JUNIO 2026")
-        # descartadas = residuo ESC + título + subtítulo + 2 leyendas + 2 separadores
-        # + header de columnas + página 2 + totales + cantidad de empleados = 12
-        self.assertEqual(stats["descartadas"], 12)
+        # descartadas = título + subtítulo + 2 leyendas + 2 separadores
+        # + header de columnas + página 2 + totales + cantidad de empleados = 11
+        # (la línea de códigos ESC queda vacía y no cuenta)
+        self.assertEqual(stats["descartadas"], 11)
 
     def test_sin_registros_devuelve_vacio(self):
         content, _, stats = limpiar(b"MUNICIPALIDAD DE LA CIUDAD DE RAWSON\nLISTADO\n")
         self.assertEqual(content, b"")
         self.assertEqual(stats["registros"], 0)
+
+    def test_crudo_visible_sin_codigos_de_impresion(self):
+        from apps.procesos.services.limpiar_cas import crudo_visible
+        visible = crudo_visible(RAW_SINTETICO.encode("cp850"))
+        for basura in ("\x1b", "\x0c", "¶", "`"):
+            self.assertNotIn(basura, visible)
+        self.assertTrue(visible.startswith(":            MUNICIPALIDAD"))
+        self.assertIn("017 COSTA MIGUEL ANGEL", visible)
+        self.assertIn("2.175 DARIEN MOYANO ELIANA", visible)
 
 
 class LimpiarCasArchivoRealTests(SimpleTestCase):
@@ -122,14 +132,22 @@ class LimpiarCasFlujoWebTests(TestCase):
         self.user = get_user_model().objects.create_superuser("lcadmin", "x@x.com", "pass12345")
         self.client.login(username="lcadmin", password="pass12345")
 
-    def _post_crudo(self, padron=None):
+    def _post_crudo(self, padron=None, liquidacion=None):
         from django.core.files.uploadedfile import SimpleUploadedFile
         archivo = SimpleUploadedFile("crudo.txt", RAW_SINTETICO.encode("cp850"),
                                      content_type="text/plain")
         datos = {"crudo": archivo}
         if padron:
             datos["padron"] = padron
+        if liquidacion:
+            datos["liquidacion"] = liquidacion
         return self.client.post("/limpiar-cas/", datos)
+
+    def _archivo_xlsx(self, nombre, contenido):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(
+            nombre, contenido,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
     def _padron_xlsx(self) -> bytes:
         import io
@@ -151,9 +169,13 @@ class LimpiarCasFlujoWebTests(TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.content.decode("utf-8")
         self.assertIn("Comparación", html)
+        self.assertIn("PEE normalizado", html)
+        self.assertIn("160 col", html)
+        self.assertIn("Deslizá horizontalmente", html)
         self.assertIn("COSTA", html)
         self.assertIn("MUNICIPALIDAD DE LA CIUDAD DE RAWSON", html)  # el crudo visible
         self.assertIn("sin padrón", html)
+        self.assertNotIn("¶", html)  # sin artefactos de códigos de impresión
         for fmt, tipo, magico in [("txt", "text/plain", b"COSTA"),
                                   ("docx", "application/vnd.openxmlformats-officedocument"
                                            ".wordprocessingml.document", b"PK"),
@@ -165,20 +187,56 @@ class LimpiarCasFlujoWebTests(TestCase):
             self.assertTrue(bytes(r.content).startswith(magico) or magico in bytes(r.content))
 
     def test_flujo_con_padron_genera_pee_completo(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        padron = SimpleUploadedFile("padron.xlsx", self._padron_xlsx(),
-                                    content_type="application/vnd.openxmlformats-officedocument"
-                                                 ".spreadsheetml.sheet")
+        padron = self._archivo_xlsx("padron.xlsx", self._padron_xlsx())
         r = self._post_crudo(padron)
         self.assertRedirects(r, "/limpiar-cas/resultado/")
         html = self.client.get("/limpiar-cas/resultado/").content.decode("utf-8")
-        self.assertIn("padrón: 1 personas", html)
+        self.assertIn("personas", html)
+        self.assertIn("Padrón", html)
         self.assertIn("20147141360", html)  # CUIL del padrón (11 columnas)
         txt = self.client.get("/limpiar-cas/exportar/?formato=txt")
         linea = txt.content.decode("utf-8").split("\r\n")[0]
         self.assertEqual(len(linea), 160)
         self.assertEqual(linea[0:30], "CORDOBA".ljust(30, " "))
         self.assertEqual(linea[140:150], "0217223393")  # neto 2.172.233,93 → dígitos + zfill 10
+
+    def test_flujo_con_padron_y_liquidacion_usa_neto_de_cobro(self):
+        import io
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["LEGAJO", "APELLIDO Y NBRE", "ASIG FAM", "NETO DE COBRO"])
+        ws.append([42, "CORDOBA ROBERTO JOSE", "", "1500.00"])
+        buf = io.BytesIO()
+        wb.save(buf)
+
+        padron = self._archivo_xlsx("padron.xlsx", self._padron_xlsx())
+        liquidacion = self._archivo_xlsx("CAS2606.xlsx", buf.getvalue())
+        r = self._post_crudo(padron, liquidacion)
+        self.assertRedirects(r, "/limpiar-cas/resultado/")
+        html = self.client.get("/limpiar-cas/resultado/").content.decode("utf-8")
+        self.assertIn("Liquidación", html)
+        self.assertIn("NETO DE COBRO", html)
+        self.assertNotIn("Los importes salen del crudo", html)
+        txt = self.client.get("/limpiar-cas/exportar/?formato=txt")
+        linea = txt.content.decode("utf-8").split("\r\n")[0]
+        self.assertEqual(linea[140:150], "0000150000")  # NETO DE COBRO: 1500.00 → 150000 centavos
+
+    def test_excel_de_padron_invalido_avisa_sin_romper(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        malo = SimpleUploadedFile("padron.xlsx", b"esto no es un excel",
+                                  content_type="application/octet-stream")
+        r = self._post_crudo(padron=malo)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "No se pudo leer el padrón")
+
+    def test_excel_de_liquidacion_invalido_avisa_sin_romper(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        malo = SimpleUploadedFile("CAS2606.xlsx", b"esto no es un excel",
+                                  content_type="application/octet-stream")
+        r = self._post_crudo(liquidacion=malo)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "No se pudo leer la liquidación")
 
     def test_resultado_sin_sesion_redirige(self):
         r = self.client.get("/limpiar-cas/resultado/")

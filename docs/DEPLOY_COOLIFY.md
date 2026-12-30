@@ -11,10 +11,25 @@ Despliega la aplicación Django con control de usuarios en el Coolify municipal.
 | Compose para Coolify | `/docker-compose.coolify.yml` |
 | Puerto de la app | `8000` interno → host `8010` (el 8000 lo usa la UI de Coolify) |
 | Dominio | `https://aplicativo.municipioderawson.gob.ar` (proxy Traefik → servicio `web`:8000) |
-| SQL Server (módulo CAS) | `10.10.0.6:1433` — el host Coolify debe alcanzarlo |
+| SQL Server (módulo CAS) | **nuevo SQL Server 2022** (IP a definir) → ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md) |
+| SQL Server anterior | `10.10.0.6:1433` — no alcanzable desde Coolify (ver más abajo) |
 | Volúmenes | `appdata` (SQLite: usuarios/auditoría), `applogs` (logs de no-coincidencia) |
 
-## ⚠️ Requisito crítico (módulo CAS)
+## ⚠️ Módulo CAS: SQL Server 2022 (servidor nuevo)
+
+El camino nuevo es un **SQL Server 2022** con la base `liquidacion`. Se crea con
+[`docs/sql/crear_bd_liquidacion_mssql2022.sql`](sql/crear_bd_liquidacion_mssql2022.sql)
+y se configura con las variables `DB_*` (ver la guía paso a paso en
+[`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md)):
+
+- El script crea la base, las tablas `si_personal_datos_generales` y
+  `si_personal_banco`, y el login de solo lectura `aplicativos_ro`.
+- La app se conecta con `DB_ENCRYPT=yes` (TLS 1.2) usando el driver ODBC 18 que
+  ya está en la imagen.
+- **Limpiar CAS** (`/limpiar-cas/`) no usa SQL: procesa Excel subidos. SQL
+  Server solo lo necesita **CAS — Informe** (`/cas/`).
+
+### Historial: el servidor anterior (`10.10.0.6`)
 
 El módulo **CAS — Informe** consulta la base `liquidacion` en el SQL Server
 **`10.10.0.6:1433`** (credenciales originales `sa`). Verificado en producción:
@@ -32,8 +47,10 @@ El módulo **CAS — Informe** consulta la base `liquidacion` en el SQL Server
 /ip route add dst-address=10.10.0.0/16 gateway=<gateway-municipal> comment="Coolify -> liquidacion 10.10.0.6"
 ```
 
-Sin esa ruta, los módulos **931, CAS2 y Obra Social funcionan completos**; solo
-el informe CAS queda a la espera de conectividad. Pedirlo al área de sistemas.
+Sin esa ruta, los módulos **931, CAS2, Obra Social y Limpiar CAS funcionan
+completos**; solo el informe CAS queda a la espera de conectividad. Con el
+servidor SQL 2022 nuevo (alcanzable desde Coolify) el módulo CAS vuelve a
+funcionar sin depender de esa ruta.
 
 ## 1. Crear el recurso en Coolify
 
@@ -52,12 +69,13 @@ el informe CAS queda a la espera de conectividad. Pedirlo al área de sistemas.
 |---|---|---|
 | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_hex(32))"` | sesiones Django |
 | `ALLOWED_HOSTS` | `*` (o el dominio final) | |
-| `DB_HOST` | `10.10.0.6` | SQL Server de liquidación |
+| `DB_HOST` | IP del SQL Server 2022 | ver [`SQL_SERVIDOR_2022.md`](SQL_SERVIDOR_2022.md) |
 | `DB_PORT` | `1433` | |
 | `DB_NAME` | `liquidacion` | |
-| `DB_USER` | `sa` | |
-| `DB_PASSWORD` | clave del SQL Server | |
-| `DB_ENCRYPT` | `no` | SQL Server antiguo (TLS 1.0); `yes` si soporta TLS 1.2 |
+| `DB_USER` | `aplicativos_ro` | login de solo lectura que crea el script |
+| `DB_PASSWORD` | clave de `aplicativos_ro` | la definida en el script SQL |
+| `DB_ENCRYPT` | `yes` | SQL Server 2022 (TLS 1.2); `no` solo para el servidor viejo |
+| `DB_TIMEOUT` | `6` | segundos; timeout corto de login |
 | `ADMIN_USUARIO` | `admin` | admin inicial automático |
 | `ADMIN_PASSWORD` | clave del admin | se crea solo si la base está vacía |
 
